@@ -56,6 +56,11 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
+# Flutter 3.50.1 ANGLE D3D11 multithread protection proxy (upstream PR #196897 mitigation).
+if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT FLUTTER_TARGET_PLATFORM STREQUAL "windows-arm64")
+  add_subdirectory("d3d11_mt_proxy")
+endif()
+
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
@@ -117,6 +122,12 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
+
+if(TARGET ypm_d3d11_mt_proxy)
+  install(FILES $<TARGET_FILE:ypm_d3d11_mt_proxy>
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
 
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"
