@@ -1,0 +1,58 @@
+{
+  "id": "windows.smtc",
+  "name": "Windows SMTC 媒体控制",
+  "version": "1.0.0",
+  "minAppVersion": "3.0.0",
+  "description": "将 YesPlayMusic 播放状态、封面与进度同步至 Windows 系统媒体传输控制（SMTC），并支持通过本地 MCP 响应系统媒体键与锁屏切歌。兼容 YesPlayMusic 3.0.0 与 3.1.0+。",
+  "author": "icts",
+  "main": "index.js",
+  "permissions": {
+    "network": [
+      "127.0.0.1",
+      "localhost"
+    ],
+    "process": [
+      "bin/ypm-smtc-bridge.exe"
+    ],
+    "player": [
+      "state"
+    ]
+  },
+  "settings": [
+    {
+      "key": "enabled",
+      "label": "启用 Windows SMTC 桥接",
+      "type": "boolean",
+      "default": "true",
+      "help": "开启后将同步曲目信息、封面与进度到 Windows SMTC（YesPlayMusic 3.1.0+ 已内置原生 SMTC，可按需关闭本插件以免重复显示）"
+    },
+    {
+      "key": "displayName",
+      "label": "媒体浮窗显示名称",
+      "type": "string",
+      "default": "YesPlayMusic",
+      "help": "在 Windows 音量/锁屏媒体控制卡片顶部显示的应用名称"
+    },
+    {
+      "key": "enableMcpControl",
+      "label": "启用系统媒体键反向控制（MCP）",
+      "type": "boolean",
+      "default": "true",
+      "help": "点击 Windows SMTC 播放/暂停/切歌/拖拽进度条时，通过 YesPlayMusic 本地 MCP 接口控制播放器（需在「设置 → MCP」中启用 MCP）"
+    },
+    {
+      "key": "mcpPort",
+      "label": "本地 MCP 端口",
+      "type": "string",
+      "default": "18888",
+      "help": "需与 YesPlayMusic「设置 → MCP」中的监听端口一致，默认 18888"
+    },
+    {
+      "key": "mcpToken",
+      "label": "MCP Bearer Token（可选）",
+      "type": "password",
+      "default": "",
+      "help": "若在「设置 → MCP」中开启了认证，请填入对应 Token"
+    }
+  ]
+}

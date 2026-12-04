@@ -1,0 +1,46 @@
+{
+  "id": "netease.scrobble",
+  "name": "网易云听歌时长同步",
+  "version": "1.1.1",
+  "minAppVersion": "3.0.0",
+  "description": "基于桌面端 NCBL 加密日志通道（clientlog3），按 1:1 真实播放秒数向网易云同步累计听歌时长与足迹。",
+  "author": "Ritmada",
+  "main": "index.js",
+  "permissions": {
+    "network": [
+      "interfacepc.music.163.com",
+      "music.163.com",
+      "clientlog3.music.163.com",
+      "clientlog.music.163.com"
+    ],
+    "process": [
+      "powershell.exe",
+      "pwsh.exe",
+      "pwsh",
+      "sh"
+    ]
+  },
+  "settings": [
+    {
+      "key": "enabled",
+      "label": "启用听歌时长上报",
+      "type": "boolean",
+      "default": "true",
+      "help": "按真实播放秒数 1:1 上报 PLV/PLD 日志（单曲实听满 30 秒结算）"
+    },
+    {
+      "key": "matchOtherSources",
+      "label": "匹配本地及其他音源歌曲",
+      "type": "boolean",
+      "default": "",
+      "help": "播放本地音乐或其他插件曲目时，自动按歌名与歌手匹配网易云歌曲 ID 并计入时长"
+    },
+    {
+      "key": "cookie",
+      "label": "备用 Cookie（可选）",
+      "type": "password",
+      "default": "",
+      "help": "优先使用上方扫码登录的账号；若不便扫码，可粘贴含 MUSIC_U=... 的 Cookie 或纯 MUSIC_U 值"
+    }
+  ]
+}

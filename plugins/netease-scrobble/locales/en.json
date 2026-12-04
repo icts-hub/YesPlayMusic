@@ -1,0 +1,20 @@
+{
+  "网易云听歌时长同步": "NetEase Listening Time Sync",
+  "基于桌面端 NCBL 加密日志通道（clientlog3），按 1:1 真实播放秒数向网易云同步累计听歌时长与足迹。": "Syncs real 1:1 listening duration and footprint to NetEase Cloud Music via the desktop NCBL encrypted log channel (clientlog3).",
+  "启用听歌时长上报": "Enable listening time reporting",
+  "按真实播放秒数 1:1 上报 PLV/PLD 日志（单曲实听满 30 秒结算）": "Reports PLV/PLD logs 1:1 by actual listening seconds (settled after >=30s played per track).",
+  "匹配本地及其他音源歌曲": "Match local and other source tracks",
+  "播放本地音乐或其他插件曲目时，自动按歌名与歌手匹配网易云歌曲 ID 并计入时长": "Automatically matches local or other plugin tracks to NetEase song IDs by title and artist.",
+  "备用 Cookie（可选）": "Fallback Cookie (optional)",
+  "优先使用上方扫码登录的账号；若不便扫码，可粘贴含 MUSIC_U=... 的 Cookie 或纯 MUSIC_U 值": "Uses the QR-signed-in account above first; optionally paste a full Cookie containing MUSIC_U=... or a raw MUSIC_U token.",
+  "扫码登录已取消，请重新点击登录": "QR sign-in canceled. Please try again.",
+  "扫码登录超时，请重新点击登录": "QR sign-in timed out. Please try again.",
+  "网络暂时不稳定，正在重试…": "Network unstable, retrying...",
+  "正在获取新的登录二维码…": "Fetching new QR code...",
+  "请用网易云音乐 App 扫码，并在手机上确认登录": "Scan with the NetEase Cloud Music app and confirm on your phone.",
+  "已扫码，请在手机上确认登录": "QR code scanned. Confirm sign-in on your phone.",
+  "二维码已过期，正在刷新…": "QR code expired, refreshing...",
+  "网易云用户": "NetEase User",
+  "请先扫码登录或在设置中填写 MUSIC_U Cookie": "Please sign in via QR code or provide a MUSIC_U cookie in settings.",
+  "连接成功": "Connection successful"
+}
