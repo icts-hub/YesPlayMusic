@@ -161,7 +161,7 @@ class NowPlayingPage extends StatelessWidget {
               final pad = pagePadX(box.maxWidth);
               final topBarTop = WindowButtons.shown ? 38.0 : 22.0;
               final stageW = math.min(
-                760.0,
+                820.0,
                 math.max(240.0, box.maxWidth - pad * 2),
               );
               final stageLeft = (box.maxWidth - stageW) / 2;
@@ -661,9 +661,9 @@ class _PortraitHeader extends StatelessWidget {
     final app = context.app;
     if (hero) {
       final side = math
-          .min(maxWidth * 0.62, maxHeight * 0.34)
-          .clamp(180.0, 460.0);
-      final titleSize = maxWidth < 520 ? 26.0 : 34.0;
+          .min(maxWidth * 0.54, maxHeight * 0.30)
+          .clamp(180.0, 420.0);
+      final titleSize = maxWidth < 520 ? 24.0 : 32.0;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [

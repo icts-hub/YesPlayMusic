@@ -265,8 +265,8 @@ void main() {
     expect(portraitUiScale(const Size(1440, 900)), 1.0);
     expect(portraitUiScale(const Size(1920, 1080)), 1.0);
     expect(portraitUiScale(const Size(480, 900)), 1.0);
-    expect(portraitUiScale(const Size(1080, 1920)), closeTo(1080 / 780, 0.001));
-    expect(portraitUiScale(const Size(1440, 2560)), closeTo(1440 / 780, 0.001));
+    expect(portraitUiScale(const Size(1080, 1920)), closeTo(1080 / 960, 0.001));
+    expect(portraitUiScale(const Size(1440, 2560)), closeTo(1.36, 0.001));
   });
 
   testWidgets(

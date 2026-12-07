@@ -79,8 +79,8 @@ double clampDialogWidth(BuildContext context, double preferred) {
 /// at 1.0x.
 double portraitUiScale(Size size) {
   if (!isPortraitAspect(size)) return 1.0;
-  if (size.width <= 780) return 1.0;
-  return (size.width / 780.0).clamp(1.0, 2.0);
+  if (size.width <= 960) return 1.0;
+  return (size.width / 960.0).clamp(1.0, 1.36);
 }
 
 /// Applies [portraitUiScale] uniformly above the root [Overlay] so the entire
