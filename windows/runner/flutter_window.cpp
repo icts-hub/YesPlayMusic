@@ -697,12 +697,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
     case WM_GETMINMAXINFO: {
-      // 界面至少要 1280 × 800（逻辑像素），按窗口所在屏幕的缩放换算
+      // 竖屏与窄窗适配：最小尺寸 460 × 600（逻辑像素），按窗口所在屏幕的缩放换算
       const UINT dpi = FlutterDesktopGetDpiForMonitor(
           MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
       auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
-      info->ptMinTrackSize.x = MulDiv(1280, dpi, 96);
-      info->ptMinTrackSize.y = MulDiv(800, dpi, 96);
+      info->ptMinTrackSize.x = MulDiv(460, dpi, 96);
+      info->ptMinTrackSize.y = MulDiv(600, dpi, 96);
       return 0;
     }
   }

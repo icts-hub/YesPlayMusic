@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../cover_color.dart';
 import '../data.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../menus.dart';
 import '../music/source.dart';
 import '../sort_order.dart';
@@ -502,151 +503,200 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final own = _data.editable.isNotEmpty;
     final canRename = own && (source?.can(Op.renamePlaylist) ?? false);
     final canDelete = own && (source?.can(Op.deletePlaylist) ?? false);
-    return Stack(
-      children: [
-        Positioned(left: 40, top: 20, child: BackBtn(onTap: app.back)),
-        Positioned(
-          left: 40,
-          top: 84,
-          child: FadeIn(
-            dy: 20,
-            child: _Panel(
-              data: _data,
-              onPlay: () => _play(null, shuffled: false),
-              onShuffle: () => _play(null, shuffled: true),
-              onRename: canRename ? _rename : null,
-              onDelete: canDelete
-                  ? () => deletePlaylistFlow(
-                      context,
-                      source: _data.source,
-                      id: _data.editable,
-                      name: _data.name,
-                    )
-                  : null,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final stacked = box.maxWidth < Breakpoints.wideSplit;
+        final pad = pagePadX(box.maxWidth);
+        final searchBox = GestureDetector(
+          onTap: _focus.requestFocus,
+          child: AnimatedContainer(
+            duration: fast,
+            width: stacked ? math.min(240.0, math.max(150.0, box.maxWidth - pad * 2)) : 240,
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: squircle(
+              20,
+              color: P.dark
+                  ? (_focus.hasFocus ? wa(0.12) : wa(0.08))
+                  : (_focus.hasFocus ? ba(0.10) : ba(0.06)),
             ),
-          ),
-        ),
-        Positioned(
-          left: 412,
-          right: 40,
-          top: 84,
-          bottom: 0,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                height: 40,
-                child: Row(
-                  children: [
-                    GestureDetector(
-                      onTap: _focus.requestFocus,
-                      child: AnimatedContainer(
-                        duration: fast,
-                        width: 240,
-                        height: 40,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: squircle(
-                          20,
-                          color: P.dark
-                              ? (_focus.hasFocus ? wa(0.12) : wa(0.08))
-                              : (_focus.hasFocus ? ba(0.10) : ba(0.06)),
-                        ),
-                        child: Row(
-                          children: [
-                            Ico('search', size: 16, color: P.faint),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: InputBox(
-                                controller: _filter,
-                                focusNode: _focus,
-                                placeholder: l.playlistSearchPlaceholder,
-                                onChanged: (_) => setState(() {}),
-                              ),
-                            ),
-                            if (_filter.text.isNotEmpty)
-                              Tap(
-                                onTap: () => setState(_filter.clear),
-                                builder: (_, h, _) => Ico(
-                                  'close',
-                                  size: 16,
-                                  color: h ? P.ink : P.faint,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
-                    TextTabs(
-                      labels: [
-                        l.sortDefault,
-                        _sort == 1 && _sortDescending
-                            ? l.sortTitleZA
-                            : l.sortTitleAZ,
-                        _sort == 2 && _sortDescending
-                            ? l.sortAlbumZA
-                            : l.sortAlbumAZ,
-                      ],
-                      selected: _sort,
-                      onChanged: _chooseSort,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 32,
-                      child: tx('#', 12, w: w700, c: P.faint),
-                    ),
-                    SizedBox(
-                      width: 336,
-                      child: tx(l.playlistColTitle, 12, w: w700, c: P.faint),
-                    ),
-                    SizedBox(
-                      width: 240,
-                      child: tx(l.playlistColAlbum, 12, w: w700, c: P.faint),
-                    ),
-                    tx(l.playlistColAdded, 12, w: w700, c: P.faint),
-                    const Spacer(),
-                    Ico('clock', size: 16, color: P.faint),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 7),
-              Container(height: 1, color: P.line),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) => OverflowBox(
-                    alignment: Alignment.topCenter,
-                    maxWidth: box.maxWidth + 16,
-                    minWidth: box.maxWidth + 16,
-                    child: rows.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.fromLTRB(28, 51, 0, 0),
-                            child: tx(
-                              _filter.text.isEmpty
-                                  ? l.playlistEmpty
-                                  : l.playlistNoMatch(_filter.text),
-                              14,
-                              w: w600,
-                              c: P.faint,
-                            ),
-                          )
-                        : ScrollEdgeFade(
-                            fadeStart: false,
-                            child: _trackList(rows),
-                          ),
+            child: Row(
+              children: [
+                Ico('search', size: 16, color: P.faint),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: InputBox(
+                    controller: _filter,
+                    focusNode: _focus,
+                    placeholder: l.playlistSearchPlaceholder,
+                    onChanged: (_) => setState(() {}),
                   ),
                 ),
-              ),
-            ],
+                if (_filter.text.isNotEmpty)
+                  Tap(
+                    onTap: () => setState(_filter.clear),
+                    builder: (_, h, _) => Ico(
+                      'close',
+                      size: 16,
+                      color: h ? P.ink : P.faint,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+        );
+        final sortTabs = TextTabs(
+          labels: [
+            l.sortDefault,
+            _sort == 1 && _sortDescending ? l.sortTitleZA : l.sortTitleAZ,
+            _sort == 2 && _sortDescending ? l.sortAlbumZA : l.sortAlbumAZ,
+          ],
+          selected: _sort,
+          onChanged: _chooseSort,
+        );
+        Widget tableHeader(double availW) {
+          final showAdded = availW >= 740;
+          final showAlbum = availW >= 540;
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 32,
+                  child: tx('#', 12, w: w700, c: P.faint),
+                ),
+                Expanded(
+                  flex: 5,
+                  child: tx(l.playlistColTitle, 12, w: w700, c: P.faint),
+                ),
+                if (showAlbum) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: tx(l.playlistColAlbum, 12, w: w700, c: P.faint),
+                  ),
+                ],
+                if (showAdded) ...[
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 108,
+                    child: tx(l.playlistColAdded, 12, w: w700, c: P.faint),
+                  ),
+                ],
+                const SizedBox(width: 12),
+                Ico('clock', size: 16, color: P.faint),
+              ],
+            ),
+          );
+        }
+
+        final panel = _Panel(
+          data: _data,
+          compact: stacked,
+          onPlay: () => _play(null, shuffled: false),
+          onShuffle: () => _play(null, shuffled: true),
+          onRename: canRename ? _rename : null,
+          onDelete: canDelete
+              ? () => deletePlaylistFlow(
+                  context,
+                  source: _data.source,
+                  id: _data.editable,
+                  name: _data.name,
+                )
+              : null,
+        );
+
+        final rightList = Expanded(
+          child: LayoutBuilder(
+            builder: (context, listBox) => OverflowBox(
+              alignment: Alignment.topCenter,
+              maxWidth: listBox.maxWidth + (stacked ? 0 : 16),
+              minWidth: listBox.maxWidth + (stacked ? 0 : 16),
+              child: rows.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 51, 0, 0),
+                      child: tx(
+                        _filter.text.isEmpty
+                            ? l.playlistEmpty
+                            : l.playlistNoMatch(_filter.text),
+                        14,
+                        w: w600,
+                        c: P.faint,
+                      ),
+                    )
+                  : ScrollEdgeFade(
+                      fadeStart: false,
+                      child: _trackList(rows),
+                    ),
+            ),
+          ),
+        );
+
+        if (stacked) {
+          final listAvailW = math.max(240.0, box.maxWidth - pad * 2);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(pad, 20, pad, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BackBtn(onTap: app.back),
+                const SizedBox(height: 16),
+                FadeIn(dy: 16, child: panel),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [searchBox, sortTabs],
+                ),
+                const SizedBox(height: 14),
+                tableHeader(listAvailW),
+                const SizedBox(height: 7),
+                Container(height: 1, color: P.line),
+                rightList,
+              ],
+            ),
+          );
+        }
+
+        final rightAvailW = math.max(320.0, box.maxWidth - 412 - 40);
+        return Stack(
+          children: [
+            Positioned(left: 40, top: 20, child: BackBtn(onTap: app.back)),
+            Positioned(
+              left: 40,
+              top: 84,
+              child: FadeIn(dy: 20, child: panel),
+            ),
+            Positioned(
+              left: 412,
+              right: 40,
+              top: 84,
+              bottom: 0,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: 40,
+                    child: Row(
+                      children: [
+                        searchBox,
+                        const Spacer(),
+                        sortTabs,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  tableHeader(rightAvailW),
+                  const SizedBox(height: 7),
+                  Container(height: 1, color: P.line),
+                  rightList,
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -656,10 +706,12 @@ class _Panel extends StatelessWidget {
     required this.data,
     required this.onPlay,
     required this.onShuffle,
+    this.compact = false,
     this.onRename,
     this.onDelete,
   });
   final PlaylistData data;
+  final bool compact;
   final VoidCallback onPlay;
   final VoidCallback onShuffle;
   final VoidCallback? onRename;
@@ -671,7 +723,150 @@ class _Panel extends StatelessWidget {
     // Panel background is taken from the playlist cover
     return CoverTone(
       coverId: d.cover,
-      builder: (context, pal) => _body(context, pal),
+      builder: (context, pal) => compact
+          ? _compactBody(context, pal)
+          : _body(context, pal),
+    );
+  }
+
+  Widget _compactBody(BuildContext context, CoverPalette pal) {
+    final l = context.l10n;
+    final d = data;
+    final meta = d.owner.isNotEmpty ? d.owner : l.countTracks(d.total);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final coverSide = box.maxWidth < 520 ? 104.0 : 128.0;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: squircle(24, color: pal.deep),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    decoration: squircle(
+                      14,
+                      shadows: [
+                        BoxShadow(
+                          color: ba(0.3),
+                          blurRadius: 24,
+                          offset: const Offset(0, 8),
+                          spreadRadius: -6,
+                        ),
+                      ],
+                    ),
+                    child: Cover(d.cover, w: coverSide, h: coverSide, r: 14),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        tx(l.tabPlaylists, 12, w: w700, f: F.semi, c: wa(0.6)),
+                        const SizedBox(height: 4),
+                        CjkText(
+                          d.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: ts(
+                            box.maxWidth < 520 ? 22 : 26,
+                            w: w900,
+                            f: F.wide,
+                            c: white,
+                            h: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Container(
+                              width: 20,
+                              height: 20,
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF6A3FB5),
+                                shape: BoxShape.circle,
+                              ),
+                              child: tx(
+                                d.owner.isEmpty
+                                    ? '?'
+                                    : d.owner.characters.first,
+                                10,
+                                w: w800,
+                                c: white,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: tx(meta, 13, w: w600, c: wa(0.75)),
+                            ),
+                          ],
+                        ),
+                        if (d.description.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          _Description(
+                            text: d.description,
+                            title: d.name,
+                            lines: 2,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  PlayPill(onCover: true, height: 42, onTap: onPlay),
+                  RoundBtn(
+                    icon: 'shuffle',
+                    tip: l.actionShuffle,
+                    size: 42,
+                    onCover: true,
+                    onTap: (_) => onShuffle(),
+                  ),
+                  if (d.onToggleSave != null)
+                    RoundBtn(
+                      icon: d.saved ? 'heart-filled' : 'heart',
+                      tip: d.saved ? l.actionUnsave : l.actionSavePlaylist,
+                      size: 42,
+                      onCover: true,
+                      on: d.saved,
+                      onTap: (_) => d.onToggleSave!(),
+                    ),
+                  RoundBtn(
+                    icon: 'more',
+                    tip: l.actionMore,
+                    size: 42,
+                    onCover: true,
+                    onTap: (ctx) => menuBelow(
+                      ctx,
+                      playlistMenu(
+                        ctx,
+                        title: d.name,
+                        meta: meta,
+                        cover: d.cover,
+                        onPlay: () async => onPlay(),
+                        saved: d.saved,
+                        onToggleSave: d.onToggleSave,
+                        onRename: onRename,
+                        onDelete: onDelete,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -942,59 +1137,72 @@ class _PlRowView extends StatelessWidget {
           12,
           color: current || h ? P.surface : P.surface.withValues(alpha: 0),
         ),
-        child: Row(
-          children: [
-            RowIndex(
-              n: i + 1,
-              hover: h && !off,
-              current: current,
-              playing: app.playing,
-              onTap: off ? null : play,
-            ),
-            Cover(r.cover, w: 40, h: 40, r: 6),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 272,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  tx(
-                    r.title,
-                    15,
-                    w: w700,
-                    c: current ? accent : (off ? P.faint : P.ink),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final showAdded = box.maxWidth >= 700;
+            final showAlbum = box.maxWidth >= 500;
+            return Row(
+              children: [
+                RowIndex(
+                  n: i + 1,
+                  hover: h && !off,
+                  current: current,
+                  playing: app.playing,
+                  onTap: off ? null : play,
+                ),
+                Cover(r.cover, w: 40, h: 40, r: 6),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      tx(
+                        r.title,
+                        15,
+                        w: w700,
+                        c: current ? accent : (off ? P.faint : P.ink),
+                      ),
+                      const SizedBox(height: 5),
+                      LinkText(
+                        joinLinks([artistLinks(app, track)]),
+                        style: ts(12, w: w500, c: P.muted),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 5),
-                  LinkText(
-                    joinLinks([artistLinks(app, track)]),
-                    style: ts(12, w: w500, c: P.muted),
+                ),
+                if (showAlbum) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: LinkText(
+                      albumLinks(app, track),
+                      style: ts(13, w: w500, c: P.muted),
+                    ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 228,
-              child: LinkText(
-                albumLinks(app, track),
-                style: ts(13, w: w500, c: P.muted),
-              ),
-            ),
-            const SizedBox(width: 12),
-            tx(added, 13, w: w500, c: P.faint),
-            const Spacer(),
-            // Liked songs always show a red heart; others show an outlined heart only on hover
-            if (h || liked) ...[
-              HeartSmall(liked: liked, onTap: () => app.toggleLike(track)),
-              const SizedBox(width: 8),
-            ],
-            tx(r.dur, 13, w: w600, c: P.faint, tnum: true),
-            if (reorderHandle != null) ...[
-              const SizedBox(width: 8),
-              Opacity(opacity: h ? 1 : 0.45, child: reorderHandle!),
-            ],
-          ],
+                if (showAdded) ...[
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 108,
+                    child: tx(added, 13, w: w500, c: P.faint),
+                  ),
+                ],
+                const SizedBox(width: 12),
+                // Liked songs always show a red heart; others show an outlined heart only on hover
+                if (h || liked) ...[
+                  HeartSmall(liked: liked, onTap: () => app.toggleLike(track)),
+                  const SizedBox(width: 8),
+                ],
+                tx(r.dur, 13, w: w600, c: P.faint, tnum: true),
+                if (reorderHandle != null) ...[
+                  const SizedBox(width: 8),
+                  Opacity(opacity: h ? 1 : 0.45, child: reorderHandle!),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );

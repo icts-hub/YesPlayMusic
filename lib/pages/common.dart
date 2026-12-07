@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../cover_color.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../music/live_spectrum.dart';
 import '../music/spectrum.dart';
 import '../music/source.dart';
@@ -747,7 +748,7 @@ void _openActionDialog(
                     child: Transform.scale(scale: 0.96 + 0.04 * t, child: c),
                   ),
                   child: Container(
-                    width: 400,
+                    width: clampDialogWidth(context, 400),
                     padding: const EdgeInsets.all(32),
                     decoration: squircle(
                       28,

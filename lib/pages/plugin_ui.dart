@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../music/models.dart' as m;
 import '../music/source.dart';
 import '../plugin/locale.dart';
@@ -454,7 +455,7 @@ VoidCallback showPluginDialog(
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
                     child: Container(
-                      width: width,
+                      width: width == null ? null : clampDialogWidth(ctx, width),
                       constraints: BoxConstraints(
                         maxHeight: MediaQuery.sizeOf(ctx).height - 64,
                       ),

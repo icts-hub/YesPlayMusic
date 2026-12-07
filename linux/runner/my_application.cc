@@ -417,8 +417,8 @@ static void set_window_size(GtkWindow* window) {
   }
   gtk_window_set_default_size(window, 1440, height);
   GdkGeometry hints = {};
-  hints.min_width = 1280;
-  hints.min_height = std::min(800, height);
+  hints.min_width = 460;
+  hints.min_height = std::min(600, height);
   gtk_window_set_geometry_hints(window, nullptr, &hints, GDK_HINT_MIN_SIZE);
 }
 

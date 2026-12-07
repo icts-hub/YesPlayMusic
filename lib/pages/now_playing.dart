@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../cover_color.dart';
 import '../data.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../menus.dart';
 import '../shell.dart';
 import '../state.dart';
@@ -116,40 +117,161 @@ class NowPlayingPage extends StatelessWidget {
         color: pal.deep,
         child: ClipRect(
           child: LayoutBuilder(
-            builder: (context, box) => Stack(
-              children: [
-                // Tilted cover / MV on the right (scales with the window, stays out of the lyrics area on the left, vertically centered)
-                _Art(
+            builder: (context, box) {
+              final portrait =
+                  box.maxHeight > box.maxWidth * 1.02 ||
+                  box.maxWidth < Breakpoints.wideSplit;
+              if (!portrait) {
+                return Stack(
+                  children: [
+                    // Tilted cover / MV on the right (scales with the window, stays out of the lyrics area on the left, vertically centered)
+                    _Art(
+                      track: t,
+                      playing: app.playing,
+                      back: app.skippedBack,
+                      stageSize: box.biggest,
+                    ),
+                    // The title bar area at the top can drag the window (beneath _TopBar so buttons stay clickable)
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: 80,
+                      child: DragWindow(),
+                    ),
+                    Positioned(
+                      left: 40,
+                      top: 0,
+                      bottom: 110,
+                      width: 780,
+                      child: left,
+                    ),
+                    const _TopBar(),
+                    const Positioned(
+                      left: 40,
+                      right: 40,
+                      bottom: 32,
+                      height: 240,
+                      child: TipScope(child: _BottomBar()),
+                    ),
+                  ],
+                );
+              }
+
+              final pad = pagePadX(box.maxWidth);
+              final topBarTop = WindowButtons.shown ? 36.0 : 20.0;
+              final contentTop = topBarTop + 52.0;
+              final contentBottom = 152.0;
+              final contentW = math.max(240.0, box.maxWidth - pad * 2);
+              final contentH = math.max(
+                240.0,
+                box.maxHeight - contentTop - contentBottom,
+              );
+              final tallLyricsHero =
+                  !big && tab == NpTab.lyrics && contentH >= 680;
+
+              final Widget portraitBody;
+              if (tab == NpTab.lyrics) {
+                portraitBody = const RepaintBoundary(
+                  key: ValueKey('p-lyrics'),
+                  child: _Lyrics(),
+                );
+              } else if (tab == NpTab.comments) {
+                portraitBody = CommentsPanel(
+                  key: ValueKey('p-comments-${t.key}'),
                   track: t,
-                  playing: app.playing,
-                  back: app.skippedBack,
-                  stageSize: box.biggest,
-                ),
-                // The title bar area at the top can drag the window (beneath _TopBar so buttons stay clickable)
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: 80,
-                  child: DragWindow(),
-                ),
-                Positioned(
-                  left: 40,
-                  top: 0,
-                  bottom: 110,
-                  width: 780,
-                  child: left,
-                ),
-                const _TopBar(),
-                const Positioned(
-                  left: 40,
-                  right: 40,
-                  bottom: 32,
-                  height: 240,
-                  child: TipScope(child: _BottomBar()),
-                ),
-              ],
-            ),
+                );
+              } else if (tab == NpTab.similar) {
+                final list = app.similarTo(t);
+                portraitBody = _NpList(
+                  key: const ValueKey('p-similar'),
+                  label: context.l10n.npSimilarTo(t.title),
+                  items: list ?? const [],
+                  empty: list == null
+                      ? context.l10n.stateLoading
+                      : context.l10n.npNoSimilar,
+                  showDur: true,
+                  onTap: (i) => app.playTrack(list![i]),
+                );
+              } else {
+                portraitBody = _NpList(
+                  key: const ValueKey('p-queue'),
+                  label: context.l10n.npUpNext,
+                  items: app.upNext,
+                  empty: context.l10n.npQueueEmpty,
+                  showDur: !mv,
+                  onTap: (i) => app.playQueueAt(app.index + 1 + i),
+                );
+              }
+
+              return Stack(
+                children: [
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: 64,
+                    child: DragWindow(),
+                  ),
+                  Positioned(
+                    left: pad,
+                    right: pad,
+                    top: contentTop,
+                    bottom: contentBottom,
+                    child: big
+                        ? _PortraitBigStage(
+                            track: t,
+                            playing: app.playing,
+                            maxWidth: contentW,
+                            maxHeight: contentH,
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _PortraitHeader(
+                                track: t,
+                                playing: app.playing,
+                                hero: tallLyricsHero,
+                                maxWidth: contentW,
+                                maxHeight: contentH,
+                              ),
+                              SizedBox(height: tallLyricsHero ? 20 : 14),
+                              Expanded(
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 260),
+                                  switchInCurve: const Interval(
+                                    0.4,
+                                    1,
+                                    curve: Curves.easeOutCubic,
+                                  ),
+                                  switchOutCurve: const Interval(
+                                    0.4,
+                                    1,
+                                    curve: Curves.easeInCubic,
+                                  ),
+                                  transitionBuilder: (c, a) =>
+                                      FadeTransition(opacity: a, child: c),
+                                  layoutBuilder: (cur, prev) => Stack(
+                                    fit: StackFit.expand,
+                                    children: [...prev, ?cur],
+                                  ),
+                                  child: portraitBody,
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                  _TopBar(top: topBarTop, padX: pad),
+                  Positioned(
+                    left: pad,
+                    right: pad,
+                    bottom: 18,
+                    height: 240,
+                    child: const TipScope(child: _BottomBar(stacked: true)),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -391,7 +513,8 @@ class _Art extends StatelessWidget {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar();
+  const _TopBar({this.top = 32, this.padX = 16});
+  final double top, padX;
 
   @override
   Widget build(BuildContext context) {
@@ -399,48 +522,247 @@ class _TopBar extends StatelessWidget {
     final t = app.track;
     // The tab group is centered; collapse sits at the end of the bottom player bar (final v32), no buttons top left or top right
     return Positioned(
-      left: 0,
-      right: 0,
-      top: 32,
+      left: padX,
+      right: padX,
+      top: top,
       child: Center(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CoverPill(
-              label: context.l10n.npTitle,
-              active: app.npTab == NpTab.lyrics && !t.mv,
-              enabled: !t.mv,
-              onTap: () => app.setNpTab(NpTab.lyrics),
-            ),
-            if (app.canComments) ...[
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CoverPill(
+                label: context.l10n.npTitle,
+                active: app.npTab == NpTab.lyrics && !t.mv,
+                enabled: !t.mv,
+                onTap: () => app.setNpTab(NpTab.lyrics),
+              ),
+              if (app.canComments) ...[
+                const SizedBox(width: 8),
+                CoverPill(
+                  label: context.l10n.npComments,
+                  active: app.npTab == NpTab.comments,
+                  onTap: () => app.setNpTab(NpTab.comments),
+                ),
+              ],
               const SizedBox(width: 8),
               CoverPill(
-                label: context.l10n.npComments,
-                active: app.npTab == NpTab.comments,
-                onTap: () => app.setNpTab(NpTab.comments),
+                label: context.l10n.miniQueue,
+                active:
+                    t.mv ||
+                    app.npTab == NpTab.queue ||
+                    (app.npTab == NpTab.similar && !app.canSimilar) ||
+                    (app.npTab == NpTab.comments && !app.canComments),
+                onTap: () => app.setNpTab(NpTab.queue),
               ),
+              if (app.canSimilar) ...[
+                const SizedBox(width: 8),
+                CoverPill(
+                  label: context.l10n.npSimilar,
+                  active: app.npTab == NpTab.similar && !t.mv,
+                  onTap: () => app.setNpTab(NpTab.similar),
+                ),
+              ],
             ],
-            const SizedBox(width: 8),
-            CoverPill(
-              label: context.l10n.miniQueue,
-              active:
-                  t.mv ||
-                  app.npTab == NpTab.queue ||
-                  (app.npTab == NpTab.similar && !app.canSimilar) ||
-                  (app.npTab == NpTab.comments && !app.canComments),
-              onTap: () => app.setNpTab(NpTab.queue),
-            ),
-            if (app.canSimilar) ...[
-              const SizedBox(width: 8),
-              CoverPill(
-                label: context.l10n.npSimilar,
-                active: app.npTab == NpTab.similar && !t.mv,
-                onTap: () => app.setNpTab(NpTab.similar),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Portrait hero artwork + centered metadata when there are no lyrics.
+class _PortraitBigStage extends StatelessWidget {
+  const _PortraitBigStage({
+    required this.track,
+    required this.playing,
+    required this.maxWidth,
+    required this.maxHeight,
+  });
+  final Track track;
+  final bool playing;
+  final double maxWidth, maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final side = math.min(maxWidth * 0.72, maxHeight * 0.48).clamp(160.0, 420.0);
+    final artW = track.mv ? math.min(maxWidth, side * 1.45) : side;
+    final artH = track.mv ? artW * 9 / 16 : side;
+    final titleSize = maxWidth < 520 ? 32.0 : 44.0;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedScale(
+            scale: playing ? 1.0 : 0.94,
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              width: artW,
+              height: artH,
+              decoration: squircle(
+                24,
+                shadows: [
+                  BoxShadow(
+                    color: ba(0.42),
+                    blurRadius: 48,
+                    offset: const Offset(0, 24),
+                    spreadRadius: -12,
+                  ),
+                ],
+              ),
+              child: Cover(track.cover, w: artW, h: artH, r: 24),
+            ),
+          ),
+          const SizedBox(height: 28),
+          if (app.queueName.isNotEmpty) ...[
+            const _FromLink(size: 14),
+            const SizedBox(height: 6),
+          ],
+          _Link(
+            track.title,
+            route: app.albumRouteOf(track),
+            style: ts(titleSize, w: w900, f: F.wide, c: white, h: 1.08),
+            lines: 2,
+          ),
+          const SizedBox(height: 10),
+          LinkText(
+            joinLinks([artistLinks(app, track)]),
+            hover: white,
+            style: ts(18, w: w700, f: F.semi, c: wa(0.75)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Portrait top track header: large centered artwork above info on tall lyrics
+/// views, or a compact horizontal cover + metadata strip on shorter / list tabs.
+class _PortraitHeader extends StatelessWidget {
+  const _PortraitHeader({
+    required this.track,
+    required this.playing,
+    required this.hero,
+    required this.maxWidth,
+    required this.maxHeight,
+  });
+  final Track track;
+  final bool playing, hero;
+  final double maxWidth, maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    if (hero) {
+      final side = math.min(maxWidth * 0.44, maxHeight * 0.24).clamp(148.0, 256.0);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: AnimatedScale(
+              scale: playing ? 1.0 : 0.95,
+              duration: const Duration(milliseconds: 380),
+              curve: Curves.easeOutCubic,
+              child: Container(
+                width: side,
+                height: side,
+                decoration: squircle(
+                  20,
+                  shadows: [
+                    BoxShadow(
+                      color: ba(0.38),
+                      blurRadius: 36,
+                      offset: const Offset(0, 18),
+                      spreadRadius: -10,
+                    ),
+                  ],
+                ),
+                child: Cover(track.cover, w: side, h: side, r: 20),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (app.queueName.isNotEmpty) ...[
+            const _FromLink(size: 13),
+            const SizedBox(height: 4),
+          ],
+          _Link(
+            track.title,
+            route: app.albumRouteOf(track),
+            style: ts(22, w: w900, f: F.wide, c: white),
+          ),
+          const SizedBox(height: 6),
+          LinkText(
+            [...joinLinks([artistLinks(app, track)])],
+            hover: white,
+            style: ts(13, w: w600, c: wa(0.65)),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: 48,
+            height: 3,
+            decoration: squircle(2, color: wa(0.35)),
+          ),
+        ],
+      );
+    }
+
+    final artSize = maxWidth < 520 ? 64.0 : 76.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: artSize,
+              height: artSize,
+              decoration: squircle(
+                14,
+                shadows: [
+                  BoxShadow(
+                    color: ba(0.32),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                    spreadRadius: -4,
+                  ),
+                ],
+              ),
+              child: Cover(track.cover, w: artSize, h: artSize, r: 14),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (app.queueName.isNotEmpty) ...[
+                    const _FromLink(size: 12),
+                    const SizedBox(height: 2),
+                  ],
+                  _Link(
+                    track.title,
+                    route: app.albumRouteOf(track),
+                    style: ts(19, w: w900, f: F.wide, c: white),
+                  ),
+                  const SizedBox(height: 4),
+                  LinkText(
+                    [...joinLinks([artistLinks(app, track)])],
+                    hover: white,
+                    style: ts(13, w: w600, c: wa(0.65)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: 40,
+          height: 3,
+          decoration: squircle(2, color: wa(0.35)),
+        ),
+      ],
     );
   }
 }
@@ -740,13 +1062,18 @@ class _LyricsState extends State<_Lyrics> with SingleTickerProviderStateMixin {
     _posLines = ls;
     return LayoutBuilder(
       builder: (context, box) {
-        const maxW = 760.0;
+        final maxW = math.min(760.0, math.max(220.0, box.maxWidth));
+        final narrow = maxW < 520;
         final spec = LyricsGeometrySpec(
           lines: ls,
           mode: mode,
           maxWidth: maxW,
           textScaler: MediaQuery.textScalerOf(context),
           locale: Localizations.maybeLocaleOf(context),
+          big: narrow ? (maxW < 420 ? 28 : 34) : 40,
+          subBig: narrow ? 16 : 18,
+          small: narrow ? 0.62 : 0.55,
+          gap: narrow ? 26 : 34,
         );
         final geometry = lyricsGeometryFor(spec);
         final activeRow = _scrolling ? -1 : playing;
@@ -949,6 +1276,7 @@ class _LyricRow extends StatelessWidget {
 
 class _NpList extends StatelessWidget {
   const _NpList({
+    super.key,
     required this.label,
     required this.items,
     required this.empty,
@@ -1027,7 +1355,7 @@ class _NpRow extends StatelessWidget {
         duration: fast,
         // 10 on every side of the cover: 45 + 10 × 2
         height: 65,
-        width: 792,
+        width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: squircle(14, color: h ? ba(0.16) : ba(0)),
         child: Row(
@@ -1116,85 +1444,210 @@ class _NpRow extends StatelessWidget {
 // ───────────── Bottom player bar (on cover color) ─────────────
 
 class _BottomBar extends StatelessWidget {
-  const _BottomBar();
+  const _BottomBar({this.stacked = false});
+  final bool stacked;
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        // Collapse at the far left (final v33)
-        _CoverSeg(
-          icon: 'chevron-down',
-          tip: context.l10n.actionCollapse,
-          color: white,
-          onTap: app.closeNowPlaying,
-        ),
-        const SizedBox(width: 8),
-        // Keep 10 Hz progress repaints inside the small control.
-        const Expanded(child: RepaintBoundary(child: _Progress())),
-        const SizedBox(width: 8),
-        _CoverSeg(
-          icon: 'shuffle',
-          tip: context.l10n.actionShuffle,
-          color: app.shuffle ? accent : white,
-          dot: app.shuffle,
-          onTap: app.toggleShuffle,
-        ),
-        const SizedBox(width: 8),
-        const _WhiteControls(),
-        const SizedBox(width: 8),
-        _CoverSeg(
-          icon: app.repeatMode == LoopMode.one ? 'repeat-one' : 'repeat',
-          tip: switch (app.repeatMode) {
-            LoopMode.all => context.l10n.miniRepeatOn,
-            LoopMode.one => context.l10n.miniRepeatOne,
-            LoopMode.off => context.l10n.miniRepeatOff,
-          },
-          color: app.repeatMode != LoopMode.off ? white : wa(0.5),
-          dot: app.repeatMode != LoopMode.off,
-          onTap: app.toggleRepeat,
-        ),
-        const SizedBox(width: 8),
-        _CoverSeg(
-          icon: app.isLiked ? 'heart-filled' : 'heart',
-          tip: app.isLiked
-              ? context.l10n.actionUnlike
-              : context.l10n.actionLike,
-          color: app.isLiked ? heart : white,
-          onTap: app.toggleLike,
-          pop: app.isLiked,
-        ),
-        const SizedBox(width: 8),
-        VolumeSeg(
-          width: 58,
-          base: 72,
-          radius: 24,
-          bg: ba(0.22),
-          fill: white,
-          onCover: true,
-        ),
-        const SizedBox(width: 8),
-        // More: sleep timer and so on; the menu opens upwards
-        Builder(
-          builder: (ctx) => _CoverSeg(
-            icon: 'more',
-            tip: context.l10n.actionMore,
-            color: white,
-            onTap: () {
-              final box = ctx.findRenderObject() as RenderBox;
-              showMenu(
-                ctx,
-                // No room on the right: align the menu's right edge with the button's
-                box.localToGlobal(Offset(box.size.width + 2, -6)),
-                npMoreMenu(ctx),
-                above: true,
-              );
-            },
-          ),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, box) {
+        final useStacked = stacked || box.maxWidth < 780;
+        if (!useStacked) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // Collapse at the far left (final v33)
+              _CoverSeg(
+                icon: 'chevron-down',
+                tip: context.l10n.actionCollapse,
+                color: white,
+                onTap: app.closeNowPlaying,
+              ),
+              const SizedBox(width: 8),
+              // Keep 10 Hz progress repaints inside the small control.
+              const Expanded(child: RepaintBoundary(child: _Progress())),
+              const SizedBox(width: 8),
+              _CoverSeg(
+                icon: 'shuffle',
+                tip: context.l10n.actionShuffle,
+                color: app.shuffle ? accent : white,
+                dot: app.shuffle,
+                onTap: app.toggleShuffle,
+              ),
+              const SizedBox(width: 8),
+              const _WhiteControls(),
+              const SizedBox(width: 8),
+              _CoverSeg(
+                icon: app.repeatMode == LoopMode.one ? 'repeat-one' : 'repeat',
+                tip: switch (app.repeatMode) {
+                  LoopMode.all => context.l10n.miniRepeatOn,
+                  LoopMode.one => context.l10n.miniRepeatOne,
+                  LoopMode.off => context.l10n.miniRepeatOff,
+                },
+                color: app.repeatMode != LoopMode.off ? white : wa(0.5),
+                dot: app.repeatMode != LoopMode.off,
+                onTap: app.toggleRepeat,
+              ),
+              const SizedBox(width: 8),
+              _CoverSeg(
+                icon: app.isLiked ? 'heart-filled' : 'heart',
+                tip: app.isLiked
+                    ? context.l10n.actionUnlike
+                    : context.l10n.actionLike,
+                color: app.isLiked ? heart : white,
+                onTap: app.toggleLike,
+                pop: app.isLiked,
+              ),
+              const SizedBox(width: 8),
+              VolumeSeg(
+                width: 58,
+                base: 72,
+                radius: 24,
+                bg: ba(0.22),
+                fill: white,
+                onCover: true,
+              ),
+              const SizedBox(width: 8),
+              // More: sleep timer and so on; the menu opens upwards
+              Builder(
+                builder: (ctx) => _CoverSeg(
+                  icon: 'more',
+                  tip: context.l10n.actionMore,
+                  color: white,
+                  onTap: () {
+                    final b = ctx.findRenderObject() as RenderBox;
+                    showMenu(
+                      ctx,
+                      // No room on the right: align the menu's right edge with the button's
+                      b.localToGlobal(Offset(b.size.width + 2, -6)),
+                      npMoreMenu(ctx),
+                      above: true,
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        }
+
+        // Portrait / narrow 2-row dock: full-width scrubber on top, responsive
+        // transport + utility controls centered below.
+        final w = box.maxWidth;
+        final gap = w < 540 ? 6.0 : 8.0;
+        final segW = w < 500 ? 40.0 : (w < 640 ? 48.0 : 56.0);
+        final ctlW = w < 500 ? 44.0 : (w < 640 ? 50.0 : 56.0);
+        final btnH = w < 540 ? 56.0 : 64.0;
+        final radius = w < 540 ? 18.0 : 22.0;
+        final icoSize = w < 500 ? 20.0 : 22.0;
+
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const RepaintBoundary(child: _Progress(height: 50, radius: 18)),
+            const SizedBox(height: 10),
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _CoverSeg(
+                    icon: 'chevron-down',
+                    tip: context.l10n.actionCollapse,
+                    color: white,
+                    width: segW,
+                    height: btnH,
+                    radius: radius,
+                    iconSize: icoSize,
+                    onTap: app.closeNowPlaying,
+                  ),
+                  SizedBox(width: gap),
+                  _CoverSeg(
+                    icon: 'shuffle',
+                    tip: context.l10n.actionShuffle,
+                    color: app.shuffle ? accent : white,
+                    dot: app.shuffle,
+                    width: segW,
+                    height: btnH,
+                    radius: radius,
+                    iconSize: icoSize,
+                    onTap: app.toggleShuffle,
+                  ),
+                  SizedBox(width: gap),
+                  _WhiteControls(
+                    btnWidth: ctlW,
+                    height: btnH,
+                    radius: radius,
+                  ),
+                  SizedBox(width: gap),
+                  _CoverSeg(
+                    icon: app.repeatMode == LoopMode.one
+                        ? 'repeat-one'
+                        : 'repeat',
+                    tip: switch (app.repeatMode) {
+                      LoopMode.all => context.l10n.miniRepeatOn,
+                      LoopMode.one => context.l10n.miniRepeatOne,
+                      LoopMode.off => context.l10n.miniRepeatOff,
+                    },
+                    color: app.repeatMode != LoopMode.off ? white : wa(0.5),
+                    dot: app.repeatMode != LoopMode.off,
+                    width: segW,
+                    height: btnH,
+                    radius: radius,
+                    iconSize: icoSize,
+                    onTap: app.toggleRepeat,
+                  ),
+                  SizedBox(width: gap),
+                  _CoverSeg(
+                    icon: app.isLiked ? 'heart-filled' : 'heart',
+                    tip: app.isLiked
+                        ? context.l10n.actionUnlike
+                        : context.l10n.actionLike,
+                    color: app.isLiked ? heart : white,
+                    width: segW,
+                    height: btnH,
+                    radius: radius,
+                    iconSize: icoSize,
+                    onTap: app.toggleLike,
+                    pop: app.isLiked,
+                  ),
+                  SizedBox(width: gap),
+                  VolumeSeg(
+                    width: segW,
+                    base: btnH,
+                    radius: radius,
+                    bg: ba(0.22),
+                    fill: white,
+                    onCover: true,
+                  ),
+                  SizedBox(width: gap),
+                  Builder(
+                    builder: (ctx) => _CoverSeg(
+                      icon: 'more',
+                      tip: context.l10n.actionMore,
+                      color: white,
+                      width: segW,
+                      height: btnH,
+                      radius: radius,
+                      iconSize: icoSize,
+                      onTap: () {
+                        final b = ctx.findRenderObject() as RenderBox;
+                        showMenu(
+                          ctx,
+                          b.localToGlobal(Offset(b.size.width + 2, -6)),
+                          npMoreMenu(ctx),
+                          above: true,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1207,16 +1660,21 @@ class _CoverSeg extends StatelessWidget {
     required this.onTap,
     this.dot = false,
     this.pop,
+    this.width = 58,
+    this.height = 72,
+    this.radius = 24,
+    this.iconSize = 24,
   });
   final String icon, tip;
   final Color color;
   final bool dot;
   final bool? pop;
+  final double width, height, radius, iconSize;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    Widget ico = Ico(icon, size: 24, color: color);
+    Widget ico = Ico(icon, size: iconSize, color: color);
     if (pop != null) {
       ico = TweenAnimationBuilder<double>(
         key: ValueKey(pop),
@@ -1234,15 +1692,15 @@ class _CoverSeg extends StatelessWidget {
       onTap: onTap,
       builder: (_, h, p) => AnimatedContainer(
         duration: fast,
-        width: 58,
-        height: 72,
-        decoration: squircle(24, color: h ? ba(0.42) : ba(0.22)),
+        width: width,
+        height: height,
+        decoration: squircle(radius, color: h ? ba(0.42) : ba(0.22)),
         child: Stack(
           alignment: Alignment.center,
           children: [
             PressScale(pressed: p, down: 0.86, child: ico),
             Positioned(
-              top: 54,
+              bottom: height < 64 ? 7 : 14,
               child: AnimatedScale(
                 scale: dot ? 1 : 0,
                 duration: const Duration(milliseconds: 260),
@@ -1265,11 +1723,18 @@ class _CoverSeg extends StatelessWidget {
 }
 
 class _WhiteControls extends StatelessWidget {
-  const _WhiteControls();
+  const _WhiteControls({
+    this.btnWidth = 58,
+    this.height = 72,
+    this.radius = 24,
+  });
+  final double btnWidth, height, radius;
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
+    final sideIco = btnWidth < 50 ? 22.0 : 28.0;
+    final playIco = btnWidth < 50 ? 28.0 : 36.0;
     Widget b(
       String icon,
       String tip,
@@ -1285,9 +1750,9 @@ class _WhiteControls extends StatelessWidget {
       builder: (_, h, p) => AnimatedContainer(
         duration: fast,
         width: w,
-        height: 72,
+        height: height,
         alignment: Alignment.center,
-        decoration: squircle(24, color: h ? ba(0.12) : ba(0)),
+        decoration: squircle(radius, color: h ? ba(0.12) : ba(0)),
         child: PressScale(
           pressed: p,
           down: 0.86,
@@ -1303,21 +1768,21 @@ class _WhiteControls extends StatelessWidget {
       ),
     );
     return Container(
-      width: 174,
-      height: 72,
+      width: btnWidth * 3,
+      height: height,
       clipBehavior: Clip.antiAlias,
-      decoration: squircle(24, color: white),
+      decoration: squircle(radius, color: white),
       child: Row(
         children: [
-          b('previous', context.l10n.actionPrev, 28, 58, app.prev),
+          b('previous', context.l10n.actionPrev, sideIco, btnWidth, app.prev),
           b(
             app.playing ? 'pause' : 'play',
             app.playing ? context.l10n.actionPause : context.l10n.actionPlay,
-            36,
-            58,
+            playIco,
+            btnWidth,
             app.togglePlay,
           ),
-          b('next', context.l10n.actionNext, 28, 58, app.next),
+          b('next', context.l10n.actionNext, sideIco, btnWidth, app.next),
         ],
       ),
     );
@@ -1325,13 +1790,14 @@ class _WhiteControls extends StatelessWidget {
 }
 
 class _Progress extends StatelessWidget {
-  const _Progress();
+  const _Progress({this.height = 72, this.radius = 24});
+  final double height, radius;
 
   @override
   Widget build(BuildContext context) {
     final app = context.app;
     return SizedBox(
-      height: 72,
+      height: height,
       child: LayoutBuilder(
         builder: (context, box) {
           final w = box.maxWidth;
@@ -1343,7 +1809,7 @@ class _Progress extends StatelessWidget {
               Widget labels(Color c) => Stack(
                 children: [
                   Positioned(
-                    left: 25,
+                    left: height < 60 ? 18 : 25,
                     top: 0,
                     bottom: 0,
                     child: Center(
@@ -1357,7 +1823,7 @@ class _Progress extends StatelessWidget {
                     ),
                   ),
                   Positioned(
-                    right: 24,
+                    right: height < 60 ? 18 : 24,
                     top: 0,
                     bottom: 0,
                     child: Center(
@@ -1381,7 +1847,7 @@ class _Progress extends StatelessWidget {
                   onCover: true,
                   dx: (at ?? 0) * w,
                   child: ClipRSuperellipse(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(radius),
                     child: Container(
                       color: ba(0.22),
                       child: Stack(

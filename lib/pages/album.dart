@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../data.dart';
 import '../cache/requests.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../menus.dart';
 import '../music/models.dart' as m;
 import '../music/source.dart';
@@ -106,179 +107,305 @@ class _AlbumPageState extends State<AlbumPage> {
           child: CoverWash(coverId: al.cover),
         ),
         Positioned.fill(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 400,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      bottom: app.hasQueue ? MiniPlayer.bottomInset : 0,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final compact = isCompactWidth(box.maxWidth);
+              final pad = pagePadX(box.maxWidth);
+              final actionRow = Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  PlayPill(
+                    onTap: () => app.playAlbum(al.id, shuffled: false),
+                  ),
+                  RoundBtn(
+                    icon: 'shuffle',
+                    tip: l.actionShuffle,
+                    onTap: (_) => app.playAlbum(al.id, shuffled: true),
+                  ),
+                  RoundBtn(
+                    icon: saved ? 'heart-filled' : 'heart',
+                    tip: saved ? l.actionUnsave : l.actionSaveAlbum,
+                    on: saved,
+                    onTap: (_) => app.toggleSaveAlbum(al),
+                  ),
+                  RoundBtn(
+                    icon: 'more',
+                    tip: l.actionMore,
+                    onTap: (ctx) => menuBelow(ctx, albumMenu(ctx, al)),
+                  ),
+                ],
+              );
+              final artistLink = Tap(
+                onTap: al.artistRoute.isEmpty
+                    ? null
+                    : () => app.go(al.artistRoute),
+                builder: (_, h, _) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _AlbumArtistAvatar(
+                      image: al.artistImage,
+                      route: al.artistRoute,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 20),
-                        BackBtn(onTap: app.back),
-                        const SizedBox(height: 36),
-                        Flexible(child: _AlbumCover(id: al.cover)),
-                        const SizedBox(height: 16),
-                        tx(
-                          al.year > 0 ? '$kind · ${al.year}' : kind,
-                          13,
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: AnimatedDefaultTextStyle(
+                        duration: fast,
+                        style: ts(
+                          15,
                           w: w700,
                           f: F.semi,
-                          c: _muted,
+                          c: h ? accent : P.ink,
                         ),
-                        const SizedBox(height: 8),
-                        Transform.translate(
-                          offset: const Offset(-3, 0),
-                          child: SizedBox(
-                            width: 440,
-                            child: tx(
-                              al.title,
-                              al.title.length > 9 ? 44 : 72,
-                              w: w900,
-                              f: F.wide,
-                              lines: 2,
-                              h: 1.05,
-                            ),
-                          ),
+                        child: CjkText(
+                          al.artist,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 12),
-                        Tap(
-                          onTap: al.artistRoute.isEmpty
-                              ? null
-                              : () => app.go(al.artistRoute),
-                          builder: (_, h, _) => Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _AlbumArtistAvatar(
-                                image: al.artistImage,
-                                route: al.artistRoute,
-                              ),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                child: AnimatedDefaultTextStyle(
-                                  duration: fast,
-                                  style: ts(
-                                    15,
-                                    w: w700,
-                                    f: F.semi,
-                                    c: h ? accent : P.ink,
-                                  ),
-                                  child: CjkText(
-                                    al.artist,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+
+              if (compact) {
+                final coverSide = box.maxWidth < 560 ? 128.0 : 164.0;
+                final titleSize = box.maxWidth < 560 ? 26.0 : 34.0;
+                return ScrollEdgeFade(
+                  fadeStart: false,
+                  child: ListView.builder(
+                    controller: _tracksScroll,
+                    padding: EdgeInsets.fromLTRB(pad, 20, pad, 180),
+                    itemCount: rows.length + 2,
+                    itemBuilder: (_, i) {
+                      if (i == 0) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            BackBtn(onTap: app.back),
+                            const SizedBox(height: 20),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: coverSide,
+                                  height: coverSide,
+                                  child: _AlbumCover(id: al.cover),
+                                ),
+                                const SizedBox(width: 20),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      tx(
+                                        al.year > 0
+                                            ? '$kind · ${al.year}'
+                                            : kind,
+                                        12,
+                                        w: w700,
+                                        f: F.semi,
+                                        c: _muted,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      tx(
+                                        al.title,
+                                        titleSize,
+                                        w: w900,
+                                        f: F.wide,
+                                        lines: 2,
+                                        h: 1.08,
+                                      ),
+                                      const SizedBox(height: 10),
+                                      artistLink,
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            PlayPill(
-                              onTap: () =>
-                                  app.playAlbum(al.id, shuffled: false),
+                              ],
                             ),
-                            const SizedBox(width: 10),
-                            RoundBtn(
-                              icon: 'shuffle',
-                              tip: l.actionShuffle,
-                              onTap: (_) =>
-                                  app.playAlbum(al.id, shuffled: true),
-                            ),
-                            const SizedBox(width: 10),
-                            RoundBtn(
-                              icon: saved ? 'heart-filled' : 'heart',
-                              tip: saved ? l.actionUnsave : l.actionSaveAlbum,
-                              on: saved,
-                              onTap: (_) => app.toggleSaveAlbum(al),
-                            ),
-                            const SizedBox(width: 10),
-                            RoundBtn(
-                              icon: 'more',
-                              tip: l.actionMore,
-                              onTap: (ctx) =>
-                                  menuBelow(ctx, albumMenu(ctx, al)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 64),
-                // Same as the playlist page: the header stays fixed, only the tracks below scroll
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 96),
-                      SizedBox(
-                        height: 28,
-                        child: Row(
-                          children: [
-                            tx(l.albumTracksTitle, 20, w: w700, f: F.semi),
-                            const Spacer(),
-                            tx(
-                              l.albumTracksDuration(rows.length, minutes),
-                              13,
-                              w: w600,
-                              c: _faint,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(height: 1, color: P.line),
-                      Expanded(
-                        child: ScrollEdgeFade(
-                          fadeStart: false,
-                          child: ListView.builder(
-                            controller: _tracksScroll,
-                            padding: const EdgeInsets.only(
-                              top: 12,
-                              bottom: 200,
-                            ),
-                            itemCount: rows.length + 1,
-                            itemBuilder: (_, i) => i < rows.length
-                                ? Padding(
-                                    padding: const EdgeInsets.only(bottom: 2),
-                                    child: FadeIn(
-                                      delay: (i < 14 ? i : 14) * 20,
-                                      child: _AlbumTrackRow(
-                                        i: i,
-                                        track: rows[i].$1,
-                                        feat: rows[i].$2,
-                                        album: al,
-                                      ),
-                                    ),
-                                  )
-                                : Padding(
-                                    padding: const EdgeInsets.only(top: 22),
-                                    child: tx(
-                                      _footer(al, l),
-                                      12,
-                                      w: w500,
-                                      c: _faint,
-                                      lines: null,
-                                      h: 1.67,
-                                    ),
+                            const SizedBox(height: 18),
+                            actionRow,
+                            const SizedBox(height: 28),
+                            SizedBox(
+                              height: 28,
+                              child: Row(
+                                children: [
+                                  tx(
+                                    l.albumTracksTitle,
+                                    20,
+                                    w: w700,
+                                    f: F.semi,
                                   ),
+                                  const Spacer(),
+                                  tx(
+                                    l.albumTracksDuration(
+                                      rows.length,
+                                      minutes,
+                                    ),
+                                    13,
+                                    w: w600,
+                                    c: _faint,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(height: 1, color: P.line),
+                            const SizedBox(height: 12),
+                          ],
+                        );
+                      }
+                      final ti = i - 1;
+                      if (ti < rows.length) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: FadeIn(
+                            delay: (ti < 14 ? ti : 14) * 20,
+                            child: _AlbumTrackRow(
+                              i: ti,
+                              track: rows[ti].$1,
+                              feat: rows[ti].$2,
+                              album: al,
+                            ),
                           ),
+                        );
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 22),
+                        child: tx(
+                          _footer(al, l),
+                          12,
+                          w: w500,
+                          c: _faint,
+                          lines: null,
+                          h: 1.67,
+                        ),
+                      );
+                    },
+                  ),
+                );
+              }
+
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 400,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          bottom: app.hasQueue ? MiniPlayer.bottomInset : 0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 20),
+                            BackBtn(onTap: app.back),
+                            const SizedBox(height: 36),
+                            Flexible(child: _AlbumCover(id: al.cover)),
+                            const SizedBox(height: 16),
+                            tx(
+                              al.year > 0 ? '$kind · ${al.year}' : kind,
+                              13,
+                              w: w700,
+                              f: F.semi,
+                              c: _muted,
+                            ),
+                            const SizedBox(height: 8),
+                            Transform.translate(
+                              offset: const Offset(-3, 0),
+                              child: SizedBox(
+                                width: 440,
+                                child: tx(
+                                  al.title,
+                                  al.title.length > 9 ? 44 : 72,
+                                  w: w900,
+                                  f: F.wide,
+                                  lines: 2,
+                                  h: 1.05,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            artistLink,
+                            const SizedBox(height: 24),
+                            actionRow,
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 64),
+                    // Same as the playlist page: the header stays fixed, only the tracks below scroll
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 96),
+                          SizedBox(
+                            height: 28,
+                            child: Row(
+                              children: [
+                                tx(l.albumTracksTitle, 20, w: w700, f: F.semi),
+                                const Spacer(),
+                                tx(
+                                  l.albumTracksDuration(rows.length, minutes),
+                                  13,
+                                  w: w600,
+                                  c: _faint,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(height: 1, color: P.line),
+                          Expanded(
+                            child: ScrollEdgeFade(
+                              fadeStart: false,
+                              child: ListView.builder(
+                                controller: _tracksScroll,
+                                padding: const EdgeInsets.only(
+                                  top: 12,
+                                  bottom: 200,
+                                ),
+                                itemCount: rows.length + 1,
+                                itemBuilder: (_, i) => i < rows.length
+                                    ? Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 2,
+                                        ),
+                                        child: FadeIn(
+                                          delay: (i < 14 ? i : 14) * 20,
+                                          child: _AlbumTrackRow(
+                                            i: i,
+                                            track: rows[i].$1,
+                                            feat: rows[i].$2,
+                                            album: al,
+                                          ),
+                                        ),
+                                      )
+                                    : Padding(
+                                        padding: const EdgeInsets.only(top: 22),
+                                        child: tx(
+                                          _footer(al, l),
+                                          12,
+                                          w: w500,
+                                          c: _faint,
+                                          lines: null,
+                                          h: 1.67,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ],

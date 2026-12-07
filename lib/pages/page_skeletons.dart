@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../layout.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -127,75 +128,122 @@ class AlbumSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.appRead;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 400,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final pad = pagePadX(box.maxWidth);
+        if (isCompactWidth(box.maxWidth)) {
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 20),
                 BackBtn(onTap: app.back),
-                const SizedBox(height: 36),
+                const SizedBox(height: 20),
                 _Shine(
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _box(w: 400, h: 400, r: 20),
-                      const SizedBox(height: 18),
-                      _text(72, 13),
-                      const SizedBox(height: 14),
-                      _text(300, 52),
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          _dot(28),
-                          const SizedBox(width: 10),
-                          _text(96, 15),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          _box(w: 112, h: 48, r: 24),
-                          for (var i = 0; i < 3; i++) ...[
-                            const SizedBox(width: 10),
-                            _dot(48),
+                      _box(w: 136, h: 136, r: 16),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _text(72, 13),
+                            const SizedBox(height: 12),
+                            _text(180, 32),
+                            const SizedBox(height: 12),
+                            _text(96, 14),
                           ],
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 24),
+                Container(height: 1, color: P.line),
+                const SizedBox(height: 12),
+                Expanded(child: _Shine(child: _rows(h: 46, gap: 2))),
               ],
             ),
-          ),
-          const SizedBox(width: 64),
-          Expanded(
-            child: _Shine(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 96),
-                  SizedBox(
-                    height: 28,
-                    child: Row(
-                      children: [_text(48, 20), const Spacer(), _text(96, 13)],
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 40),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 400,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 20),
+                    BackBtn(onTap: app.back),
+                    const SizedBox(height: 36),
+                    _Shine(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _box(w: 400, h: 400, r: 20),
+                          const SizedBox(height: 18),
+                          _text(72, 13),
+                          const SizedBox(height: 14),
+                          _text(300, 52),
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              _dot(28),
+                              const SizedBox(width: 10),
+                              _text(96, 15),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                          Row(
+                            children: [
+                              _box(w: 112, h: 48, r: 24),
+                              for (var i = 0; i < 3; i++) ...[
+                                const SizedBox(width: 10),
+                                _dot(48),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(height: 1, color: P.line),
-                  const SizedBox(height: 12),
-                  Expanded(child: _rows(h: 46, gap: 2)),
-                ],
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 64),
+              Expanded(
+                child: _Shine(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 96),
+                      SizedBox(
+                        height: 28,
+                        child: Row(
+                          children: [
+                            _text(48, 20),
+                            const Spacer(),
+                            _text(96, 13),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(height: 1, color: P.line),
+                      const SizedBox(height: 12),
+                      Expanded(child: _rows(h: 46, gap: 2)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -209,91 +257,137 @@ class PlaylistSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.appRead;
-    return Stack(
-      children: [
-        Positioned(left: 40, top: 20, child: BackBtn(onTap: app.back)),
-        Positioned(
-          left: 40,
-          top: 84,
-          child: _Shine(
-            child: Container(
-              width: 340,
-              height: 600,
-              padding: const EdgeInsets.all(20),
-              decoration: squircle(32, color: _card),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _box(w: 300, h: 300, r: 16, c: _bone),
-                  const SizedBox(height: 24),
-                  _text(220, 22),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      _box(w: 24, h: 24, r: 12, c: _bone),
-                      const SizedBox(width: 8),
-                      _text(88, 13),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  _text(260, 12),
-                  const SizedBox(height: 8),
-                  _text(200, 12),
-                  const Spacer(),
-                  Row(
-                    children: [
-                      _box(w: 112, h: 48, r: 24, c: _bone),
-                      for (var i = 0; i < 2; i++) ...[
-                        const SizedBox(width: 10),
-                        _box(w: 48, h: 48, r: 24, c: _bone),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 412,
-          right: 40,
-          top: 84,
-          bottom: 0,
-          child: _Shine(
+    return LayoutBuilder(
+      builder: (context, box) {
+        final pad = pagePadX(box.maxWidth);
+        if (box.maxWidth < Breakpoints.wideSplit) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(pad, 20, pad, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  height: 40,
-                  child: Row(
-                    children: [
-                      _box(w: 240, h: 40, r: 20),
-                      const Spacer(),
-                      for (final w in [32.0, 60.0, 60.0]) ...[
-                        const SizedBox(width: 24),
-                        _text(w),
+                BackBtn(onTap: app.back),
+                const SizedBox(height: 16),
+                _Shine(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: squircle(24, color: _card),
+                    child: Row(
+                      children: [
+                        _box(w: 112, h: 112, r: 14, c: _bone),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _text(160, 22),
+                              const SizedBox(height: 12),
+                              _text(96, 13),
+                              const SizedBox(height: 16),
+                              _box(w: 96, h: 40, r: 20, c: _bone),
+                            ],
+                          ),
+                        ),
                       ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Container(height: 1, color: P.line),
+                const SizedBox(height: 11),
+                Expanded(child: _Shine(child: _rows(h: 52, gap: 4, cover: 40))),
+              ],
+            ),
+          );
+        }
+        return Stack(
+          children: [
+            Positioned(left: 40, top: 20, child: BackBtn(onTap: app.back)),
+            Positioned(
+              left: 40,
+              top: 84,
+              child: _Shine(
+                child: Container(
+                  width: 340,
+                  height: 600,
+                  padding: const EdgeInsets.all(20),
+                  decoration: squircle(32, color: _card),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _box(w: 300, h: 300, r: 16, c: _bone),
+                      const SizedBox(height: 24),
+                      _text(220, 22),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          _box(w: 24, h: 24, r: 12, c: _bone),
+                          const SizedBox(width: 8),
+                          _text(88, 13),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      _text(260, 12),
+                      const SizedBox(height: 8),
+                      _text(200, 12),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          _box(w: 112, h: 48, r: 24, c: _bone),
+                          for (var i = 0; i < 2; i++) ...[
+                            const SizedBox(width: 10),
+                            _box(w: 48, h: 48, r: 24, c: _bone),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: SizedBox(
-                    height: 14,
-                    child: Row(children: [_text(240, 12)]),
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Container(height: 1, color: P.line),
-                const SizedBox(height: 11),
-                Expanded(child: _rows(h: 52, gap: 4, cover: 40)),
-              ],
+              ),
             ),
-          ),
-        ),
-      ],
+            Positioned(
+              left: 412,
+              right: 40,
+              top: 84,
+              bottom: 0,
+              child: _Shine(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      height: 40,
+                      child: Row(
+                        children: [
+                          _box(w: 240, h: 40, r: 20),
+                          const Spacer(),
+                          for (final w in [32.0, 60.0, 60.0]) ...[
+                            const SizedBox(width: 24),
+                            _text(w),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: SizedBox(
+                        height: 14,
+                        child: Row(children: [_text(240, 12)]),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Container(height: 1, color: P.line),
+                    const SizedBox(height: 11),
+                    Expanded(child: _rows(h: 52, gap: 4, cover: 40)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -307,71 +401,51 @@ class ArtistSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.appRead;
-    return ClipRect(
-      child: SingleChildScrollView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(40, 20, 40, 140),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BackBtn(onTap: app.back),
-            const SizedBox(height: 32),
-            _Shine(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      _dot(148),
-                      const SizedBox(width: 32),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _text(36, 13),
-                          const SizedBox(height: 12),
-                          _text(320, 52),
-                        ],
-                      ),
-                      const Spacer(),
-                      _box(w: 96, h: 48, r: 24),
-                      const SizedBox(width: 10),
-                      _dot(48),
-                    ],
-                  ),
-                  const SizedBox(height: 48),
-                  Row(
+    return LayoutBuilder(
+      builder: (context, box) {
+        final pad = pagePadX(box.maxWidth);
+        final stacked = box.maxWidth < 860;
+        return ClipRect(
+          child: SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(pad, 20, pad, 140),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BackBtn(onTap: app.back),
+                const SizedBox(height: 32),
+                _Shine(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: 400,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              height: 28,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: _text(88, 20),
-                              ),
+                      Row(
+                        children: [
+                          _dot(stacked ? 96 : 148),
+                          SizedBox(width: stacked ? 18 : 32),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _text(36, 13),
+                                const SizedBox(height: 12),
+                                _text(stacked ? 180 : 320, stacked ? 36 : 52),
+                              ],
                             ),
-                            const SizedBox(height: 16),
-                            _box(w: 400, h: 276, r: 28),
+                          ),
+                          if (!stacked) ...[
+                            _box(w: 96, h: 48, r: 24),
+                            const SizedBox(width: 10),
+                            _dot(48),
                           ],
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 56),
-                      Expanded(
-                        child: Column(
+                      const SizedBox(height: 40),
+                      if (stacked)
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SizedBox(
-                              height: 28,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: _text(88, 20),
-                              ),
-                            ),
-                            const SizedBox(height: 14),
+                            _box(w: double.infinity, h: 220, r: 24),
+                            const SizedBox(height: 24),
                             for (var i = 0; i < 5; i++)
                               SizedBox(
                                 height: 52,
@@ -379,19 +453,68 @@ class ArtistSkeleton extends StatelessWidget {
                                   children: [
                                     _box(w: 40, h: 40, r: 6),
                                     const SizedBox(width: 12),
-                                    _text(_widths[i]),
+                                    _text(_widths[i] * 0.7),
                                     const Spacer(),
                                     _text(32, 12),
-                                    const SizedBox(width: 20),
                                   ],
                                 ),
                               ),
                           ],
+                        )
+                      else
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 400,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    height: 28,
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: _text(88, 20),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _box(w: 400, h: 276, r: 28),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 56),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    height: 28,
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: _text(88, 20),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  for (var i = 0; i < 5; i++)
+                                    SizedBox(
+                                      height: 52,
+                                      child: Row(
+                                        children: [
+                                          _box(w: 40, h: 40, r: 6),
+                                          const SizedBox(width: 12),
+                                          _text(_widths[i]),
+                                          const Spacer(),
+                                          _text(32, 12),
+                                          const SizedBox(width: 20),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 36),
+                      const SizedBox(height: 36),
                   SizedBox(
                     height: 28,
                     child: Row(
@@ -423,6 +546,8 @@ class ArtistSkeleton extends StatelessWidget {
           ],
         ),
       ),
+    );
+      },
     );
   }
 }

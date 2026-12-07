@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import '../analytics.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../log.dart';
 import '../mcp/config.dart';
 import '../media_session.dart';
@@ -105,113 +106,202 @@ class _SettingsPageState extends State<SettingsPage> {
       (SettingsTab.about, 'info', l.settingsAbout),
     ];
     final currentNav = _nav.value;
-    return Stack(
-      children: [
-        Positioned(left: 40, top: 20, child: BackBtn(onTap: app.back)),
-        Positioned(
-          left: 38,
-          top: 72,
-          // Line height fixed to Archivo: CJK fallback fonts like PingFang have different line heights, so titles would jump when switching languages
-          child: CjkText(
-            l.navSettings,
-            maxLines: 1,
-            softWrap: false,
-            style: ts(44, w: w800, f: F.wide),
-            strutStyle: const StrutStyle(
-              fontFamily: 'ArchivoWide',
-              fontSize: 44,
-              forceStrutHeight: true,
-            ),
-          ),
+    final tabContent = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      transitionBuilder: fadeOnly,
+      layoutBuilder: (cur, prev) =>
+          Stack(alignment: Alignment.topLeft, children: [...prev, ?cur]),
+      child: switch (currentNav) {
+        SettingsTab.general => _GeneralTab(
+          key: const ValueKey('general'),
+          isWindows: widget.isWindows,
+          pickCacheDirectory: widget.pickCacheDirectory,
         ),
-        Positioned(
-          left: 40,
-          top: 148,
-          width: 200,
-          child: Column(
+        SettingsTab.shortcuts => ShortcutsTab(
+          key: const ValueKey('shortcuts'),
+          supportsMediaKeys:
+              widget._supportsMediaKeys ?? MediaSession.supportsMediaKeys,
+        ),
+        SettingsTab.plugins => const _PluginsTab(key: ValueKey('plugins')),
+        SettingsTab.mcp => const _McpTab(key: ValueKey('mcp')),
+        SettingsTab.about => const _AboutTab(key: ValueKey('about')),
+      },
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxWidth < 840;
+        final pad = pagePadX(box.maxWidth);
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (tab, icon, label) in nav)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Tap(
-                    onTap: () => _selectNav(tab),
-                    builder: (_, h, _) {
-                      final sel = currentNav == tab;
-                      final fg = sel || h ? P.ink : P.muted;
-                      return AnimatedContainer(
-                        duration: fast,
-                        height: 40,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: squircle(
-                          20,
-                          color: sel
-                              ? P.raised
-                              : (h
-                                    ? P.surface
-                                    : P.surface.withValues(alpha: 0)),
-                        ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: Center(
-                                child: Ico(icon, size: 20, color: fg),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            // Long labels (e.g. Russian) ellipsize instead of overflowing
-                            Flexible(
-                              child: tx(label, 15, w: w500, f: F.semi, c: fg),
+              Padding(
+                padding: EdgeInsets.fromLTRB(pad, 20, pad, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BackBtn(onTap: app.back),
+                    const SizedBox(height: 12),
+                    CjkText(
+                      l.navSettings,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: ts(32, w: w800, f: F.wide),
+                    ),
+                    const SizedBox(height: 14),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final (i, item) in nav.indexed) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Tap(
+                              onTap: () => _selectNav(item.$1),
+                              builder: (_, h, _) {
+                                final sel = currentNav == item.$1;
+                                final fg = sel || h ? P.ink : P.muted;
+                                return AnimatedContainer(
+                                  duration: fast,
+                                  height: 36,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  decoration: squircle(
+                                    18,
+                                    color: sel
+                                        ? P.raised
+                                        : (h
+                                              ? P.surface
+                                              : P.surface.withValues(alpha: 0)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Ico(item.$2, size: 18, color: fg),
+                                      const SizedBox(width: 8),
+                                      tx(
+                                        item.$3,
+                                        14,
+                                        w: w600,
+                                        f: F.semi,
+                                        c: fg,
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
                           ],
-                        ),
-                      );
-                    },
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(height: 1, color: P.line),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ScrollEdgeFade(
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    padding: EdgeInsets.fromLTRB(pad, 16, pad, 160),
+                    child: tabContent,
                   ),
                 ),
+              ),
             ],
-          ),
-        ),
-        Positioned(
-          left: 280,
-          right: 0,
-          top: 140,
-          bottom: 0,
-          child: ScrollEdgeFade(
-            child: SingleChildScrollView(
-              controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(0, 8, 40, 140),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                transitionBuilder: fadeOnly,
-                layoutBuilder: (cur, prev) => Stack(
-                  alignment: Alignment.topLeft,
-                  children: [...prev, ?cur],
+          );
+        }
+        return Stack(
+          children: [
+            Positioned(left: 40, top: 20, child: BackBtn(onTap: app.back)),
+            Positioned(
+              left: 38,
+              top: 72,
+              // Line height fixed to Archivo: CJK fallback fonts like PingFang have different line heights, so titles would jump when switching languages
+              child: CjkText(
+                l.navSettings,
+                maxLines: 1,
+                softWrap: false,
+                style: ts(44, w: w800, f: F.wide),
+                strutStyle: const StrutStyle(
+                  fontFamily: 'ArchivoWide',
+                  fontSize: 44,
+                  forceStrutHeight: true,
                 ),
-                child: switch (currentNav) {
-                  SettingsTab.general => _GeneralTab(
-                    key: const ValueKey('general'),
-                    isWindows: widget.isWindows,
-                    pickCacheDirectory: widget.pickCacheDirectory,
-                  ),
-                  SettingsTab.shortcuts => ShortcutsTab(
-                    key: const ValueKey('shortcuts'),
-                    supportsMediaKeys:
-                        widget._supportsMediaKeys ??
-                        MediaSession.supportsMediaKeys,
-                  ),
-                  SettingsTab.plugins => const _PluginsTab(
-                    key: ValueKey('plugins'),
-                  ),
-                  SettingsTab.mcp => const _McpTab(key: ValueKey('mcp')),
-                  SettingsTab.about => const _AboutTab(key: ValueKey('about')),
-                },
               ),
             ),
-          ),
-        ),
-      ],
+            Positioned(
+              left: 40,
+              top: 148,
+              width: 200,
+              child: Column(
+                children: [
+                  for (final (tab, icon, label) in nav)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Tap(
+                        onTap: () => _selectNav(tab),
+                        builder: (_, h, _) {
+                          final sel = currentNav == tab;
+                          final fg = sel || h ? P.ink : P.muted;
+                          return AnimatedContainer(
+                            duration: fast,
+                            height: 40,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: squircle(
+                              20,
+                              color: sel
+                                  ? P.raised
+                                  : (h
+                                        ? P.surface
+                                        : P.surface.withValues(alpha: 0)),
+                            ),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: Center(
+                                    child: Ico(icon, size: 20, color: fg),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                // Long labels (e.g. Russian) ellipsize instead of overflowing
+                                Flexible(
+                                  child: tx(
+                                    label,
+                                    15,
+                                    w: w500,
+                                    f: F.semi,
+                                    c: fg,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 280,
+              right: 0,
+              top: 140,
+              bottom: 0,
+              child: ScrollEdgeFade(
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(0, 8, 40, 140),
+                  child: tabContent,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -225,42 +315,47 @@ class _GeneralTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final leftCol = Column(
+      children: [
+        _Section(title: l.settingsAppearance, child: const _Appearance()),
+        const SizedBox(height: 28),
+        _Section(title: l.settingsLyrics, child: const _LyricsCard()),
+        const SizedBox(height: 28),
+        _Section(
+          title: l.settingsStorage,
+          child: _Storage(
+            isWindows: isWindows,
+            pickCacheDirectory: pickCacheDirectory,
+          ),
+        ),
+      ],
+    );
+    final rightCol = Column(
+      children: [
+        _Section(title: l.settingsPlayback, child: const _Playback()),
+        const SizedBox(height: 28),
+        _Section(title: l.settingsEqualizer, child: const _Equalizer()),
+      ],
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 1048),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              children: [
-                _Section(
-                  title: l.settingsAppearance,
-                  child: const _Appearance(),
-                ),
-                const SizedBox(height: 28),
-                _Section(title: l.settingsLyrics, child: const _LyricsCard()),
-                const SizedBox(height: 28),
-                _Section(
-                  title: l.settingsStorage,
-                  child: _Storage(
-                    isWindows: isWindows,
-                    pickCacheDirectory: pickCacheDirectory,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 24),
-          Expanded(
-            child: Column(
-              children: [
-                _Section(title: l.settingsPlayback, child: const _Playback()),
-                const SizedBox(height: 28),
-                _Section(title: l.settingsEqualizer, child: const _Equalizer()),
-              ],
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (_, box) {
+          if (box.maxWidth < 760) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [leftCol, const SizedBox(height: 28), rightCol],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: leftCol),
+              const SizedBox(width: 24),
+              Expanded(child: rightCol),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1011,7 +1106,10 @@ class _AboutTab extends StatelessWidget {
             const SizedBox(height: 12),
             tx('YesPlayMusic', 24, w: w800, f: F.wide),
             const SizedBox(height: 40),
-            const SizedBox(width: 512, child: _About()),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 512),
+              child: const _About(),
+            ),
           ],
         ),
       ),
@@ -1622,57 +1720,77 @@ class _PluginsTabState extends State<_PluginsTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 tx(context.l10n.settingsPlugins, 20, w: w700, f: F.semi),
-                const Spacer(),
-                Btn(
-                  label: context.l10n.pluginFind,
-                  icon: 'search',
-                  size: BtnSize.m,
-                  onTap: () => openExternal(_findPluginsUrl),
-                ),
-                const SizedBox(width: 8),
-                Btn(
-                  label: context.l10n.pluginInstallTitle,
-                  size: BtnSize.m,
-                  kind: BtnKind.primary,
-                  onTap: () => showInstallPlugin(context),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Btn(
+                      label: context.l10n.pluginFind,
+                      icon: 'search',
+                      size: BtnSize.m,
+                      onTap: () => openExternal(_findPluginsUrl),
+                    ),
+                    const SizedBox(width: 8),
+                    Btn(
+                      label: context.l10n.pluginInstallTitle,
+                      size: BtnSize.m,
+                      kind: BtnKind.primary,
+                      onTap: () => showInstallPlugin(context),
+                    ),
+                  ],
                 ),
               ],
             ),
             const SizedBox(height: 24),
             const _SourcePicker(),
             const SizedBox(height: 40),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
+            Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _TextTab(
-                  label: context.l10n.pluginTabInstalled,
-                  count: installed,
-                  selected: !_official,
-                  onTap: () => setState(() => _official = false),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _TextTab(
+                      label: context.l10n.pluginTabInstalled,
+                      count: installed,
+                      selected: !_official,
+                      onTap: () => setState(() => _official = false),
+                    ),
+                    const SizedBox(width: 24),
+                    _TextTab(
+                      label: context.l10n.pluginTabOfficial,
+                      count: officialPlugins.length,
+                      selected: _official,
+                      onTap: () => setState(() => _official = true),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 32),
-                _TextTab(
-                  label: context.l10n.pluginTabOfficial,
-                  count: officialPlugins.length,
-                  selected: _official,
-                  onTap: () => setState(() => _official = true),
-                ),
-                const Spacer(),
-                Btn(
-                  label: context.l10n.pluginOpenDir,
-                  icon: 'folder',
-                  size: BtnSize.s,
-                  onTap: _openPluginsDir,
-                ),
-                const SizedBox(width: 8),
-                Btn(
-                  label: context.l10n.actionReload,
-                  icon: 'refresh',
-                  size: BtnSize.s,
-                  onTap: () => _reloadPlugins(app),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Btn(
+                      label: context.l10n.pluginOpenDir,
+                      icon: 'folder',
+                      size: BtnSize.s,
+                      onTap: _openPluginsDir,
+                    ),
+                    const SizedBox(width: 8),
+                    Btn(
+                      label: context.l10n.actionReload,
+                      icon: 'refresh',
+                      size: BtnSize.s,
+                      onTap: () => _reloadPlugins(app),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1680,23 +1798,35 @@ class _PluginsTabState extends State<_PluginsTab> {
             if (_official)
               const _OfficialGrid()
             else
-              for (var i = 0; i < cards.length; i += 2) ...[
-                if (i > 0) const SizedBox(height: 16),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+              LayoutBuilder(
+                builder: (_, box) {
+                  final cols = box.maxWidth < 680 ? 1 : 2;
+                  return Column(
                     children: [
-                      Expanded(child: cards[i]),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: i + 1 < cards.length
-                            ? cards[i + 1]
-                            : const SizedBox.shrink(),
-                      ),
+                      for (var i = 0; i < cards.length; i += cols) ...[
+                        if (i > 0) const SizedBox(height: 16),
+                        if (cols == 1)
+                          IntrinsicHeight(child: cards[i])
+                        else
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: cards[i]),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: i + 1 < cards.length
+                                      ? cards[i + 1]
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ],
-                  ),
-                ),
-              ],
+                  );
+                },
+              ),
             const SizedBox(height: 24),
             Row(
               children: [
@@ -1770,27 +1900,35 @@ class _OfficialGrid extends StatelessWidget {
         _OfficialCard(plugin: o, installed: ids.contains(o.id)),
       const _LinkInstallCard(),
     ];
-    return Column(
-      children: [
-        for (var i = 0; i < cards.length; i += 3) ...[
-          if (i > 0) const SizedBox(height: 16),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var j = i; j < i + 3; j++) ...[
-                  if (j > i) const SizedBox(width: 16),
-                  Expanded(
-                    child: j < cards.length
-                        ? cards[j]
-                        : const SizedBox.shrink(),
+    return LayoutBuilder(
+      builder: (_, box) {
+        final cols = box.maxWidth < 540 ? 1 : (box.maxWidth < 840 ? 2 : 3);
+        return Column(
+          children: [
+            for (var i = 0; i < cards.length; i += cols) ...[
+              if (i > 0) const SizedBox(height: 16),
+              if (cols == 1)
+                IntrinsicHeight(child: cards[i])
+              else
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var j = i; j < i + cols; j++) ...[
+                        if (j > i) const SizedBox(width: 16),
+                        Expanded(
+                          child: j < cards.length
+                              ? cards[j]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
+                ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -2676,269 +2814,278 @@ class _McpTabState extends State<_McpTab> {
     final httpJson = cfg.httpClientConfigJson();
     final stdioJson = cfg.stdioBridgeConfigJson();
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final leftCol = Column(
       children: [
-        SizedBox(
-          width: 512,
+        _Section(
+          title: 'MCP Server',
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Section(
-                title: 'MCP Server',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              _row(
+                72,
+                l.mcpEnableLocal,
+                Toggle(
+                  value: cfg.enabled,
+                  onChanged: (v) =>
+                      app.updateMcpConfig(cfg.copyWith(enabled: v)),
+                ),
+                hint: l.mcpEnableHint,
+              ),
+              _rule(),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Row(
                   children: [
-                    _row(
-                      72,
-                      l.mcpEnableLocal,
-                      Toggle(
-                        value: cfg.enabled,
-                        onChanged: (v) =>
-                            app.updateMcpConfig(cfg.copyWith(enabled: v)),
-                      ),
-                      hint: l.mcpEnableHint,
-                    ),
-                    _rule(),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: statusColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: tx(statusText, 13, w: w600, c: P.muted),
-                          ),
-                          if (srv.running)
-                            tx(
-                              l.mcpSessions(srv.sessionCount),
-                              12,
-                              w: w600,
-                              c: P.faint,
-                              tnum: true,
-                            ),
-                        ],
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                    _rule(),
-                    _row(
-                      68,
-                      l.mcpListenPort,
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 96,
-                            height: 36,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            alignment: Alignment.center,
-                            decoration: squircle(
-                              18,
-                              color: P.dark ? wa(0.08) : ba(0.06),
-                            ),
-                            child: InputBox(
-                              controller: _portCtrl,
-                              focusNode: _portFocus,
-                              placeholder: '18888',
-                              size: 13,
-                              weight: w600,
-                              onSubmitted: (_) => _applyPort(app),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Btn(
-                            label: l.actionApply,
-                            size: BtnSize.s,
-                            kind: BtnKind.secondary,
-                            onTap: () => _applyPort(app),
-                          ),
-                        ],
-                      ),
-                      hint: l.mcpPortHint,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: tx(statusText, 13, w: w600, c: P.muted),
                     ),
-                    _rule(),
-                    _row(
-                      74,
-                      l.mcpLazyMode,
-                      Toggle(
-                        value: cfg.lazyLoading,
-                        onChanged: (v) =>
-                            app.updateMcpConfig(cfg.copyWith(lazyLoading: v)),
+                    if (srv.running)
+                      tx(
+                        l.mcpSessions(srv.sessionCount),
+                        12,
+                        w: w600,
+                        c: P.faint,
+                        tnum: true,
                       ),
-                      hint: cfg.lazyLoading
-                          ? l.mcpLazyHintOn(counts.core, counts.lazy)
-                          : l.mcpLazyHintOff(counts.total),
-                    ),
-                    _rule(),
-                    _row(
-                      72,
-                      l.mcpReadOnly,
-                      Toggle(
-                        value: cfg.readOnly,
-                        onChanged: (v) =>
-                            app.updateMcpConfig(cfg.copyWith(readOnly: v)),
-                      ),
-                      hint: l.mcpReadOnlyHint,
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 28),
-              _Section(
-                title: l.mcpAuthSection,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              _rule(),
+              _row(
+                68,
+                l.mcpListenPort,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    _row(
-                      72,
-                      l.mcpRequireToken,
-                      Toggle(
-                        value: cfg.requireAuth,
-                        onChanged: (v) =>
-                            app.updateMcpConfig(cfg.copyWith(requireAuth: v)),
+                    Container(
+                      width: 96,
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      decoration: squircle(
+                        18,
+                        color: P.dark ? wa(0.08) : ba(0.06),
                       ),
-                      hint: l.mcpRequireTokenHint,
+                      child: InputBox(
+                        controller: _portCtrl,
+                        focusNode: _portFocus,
+                        placeholder: '18888',
+                        size: 13,
+                        weight: w600,
+                        onSubmitted: (_) => _applyPort(app),
+                      ),
                     ),
-                    if (cfg.requireAuth && cfg.token.isNotEmpty) ...[
-                      _rule(),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: tx(
-                                '${cfg.token.substring(0, 8)}••••••••${cfg.token.substring(cfg.token.length - 4)}',
-                                13,
-                                w: w600,
-                                c: P.muted,
-                                tnum: true,
-                              ),
-                            ),
-                            Btn(
-                              label: l.actionCopy,
-                              size: BtnSize.s,
-                              kind: BtnKind.secondary,
-                              onTap: () => _copy(cfg.token, 'Bearer Token'),
-                            ),
-                            const SizedBox(width: 8),
-                            Btn(
-                              label: l.actionReset,
-                              size: BtnSize.s,
-                              kind: BtnKind.secondary,
-                              onTap: () => app.updateMcpConfig(
-                                cfg.copyWith(token: McpConfig.generateToken()),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    const SizedBox(width: 8),
+                    Btn(
+                      label: l.actionApply,
+                      size: BtnSize.s,
+                      kind: BtnKind.secondary,
+                      onTap: () => _applyPort(app),
+                    ),
                   ],
                 ),
+                hint: l.mcpPortHint,
+              ),
+              _rule(),
+              _row(
+                74,
+                l.mcpLazyMode,
+                Toggle(
+                  value: cfg.lazyLoading,
+                  onChanged: (v) =>
+                      app.updateMcpConfig(cfg.copyWith(lazyLoading: v)),
+                ),
+                hint: cfg.lazyLoading
+                    ? l.mcpLazyHintOn(counts.core, counts.lazy)
+                    : l.mcpLazyHintOff(counts.total),
+              ),
+              _rule(),
+              _row(
+                72,
+                l.mcpReadOnly,
+                Toggle(
+                  value: cfg.readOnly,
+                  onChanged: (v) =>
+                      app.updateMcpConfig(cfg.copyWith(readOnly: v)),
+                ),
+                hint: l.mcpReadOnlyHint,
               ),
             ],
           ),
         ),
-        const SizedBox(width: 24),
-        SizedBox(
-          width: 512,
+        const SizedBox(height: 28),
+        _Section(
+          title: l.mcpAuthSection,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Section(
-                title: l.mcpHttpConfigTitle,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      tx(
-                        l.mcpHttpConfigDesc,
-                        13,
-                        w: w500,
-                        c: P.muted,
-                        lines: 2,
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: squircle(
-                          12,
-                          color: P.dark ? wa(0.05) : ba(0.04),
-                        ),
-                        child: tx(
-                          httpJson,
-                          12,
-                          w: w500,
-                          c: P.ink,
-                          lines: 12,
-                          h: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Btn(
-                        label: l.mcpCopyHttpConfig,
-                        size: BtnSize.m,
-                        kind: BtnKind.primary,
-                        onTap: () => _copy(httpJson, l.mcpHttpConfigLabel),
-                      ),
-                    ],
-                  ),
+              _row(
+                72,
+                l.mcpRequireToken,
+                Toggle(
+                  value: cfg.requireAuth,
+                  onChanged: (v) =>
+                      app.updateMcpConfig(cfg.copyWith(requireAuth: v)),
                 ),
+                hint: l.mcpRequireTokenHint,
               ),
-              const SizedBox(height: 28),
-              _Section(
-                title: l.mcpStdioConfigTitle,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              if (cfg.requireAuth && cfg.token.isNotEmpty) ...[
+                _rule(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Row(
                     children: [
-                      tx(
-                        l.mcpStdioConfigDesc,
-                        13,
-                        w: w500,
-                        c: P.muted,
-                        lines: 2,
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: squircle(
-                          12,
-                          color: P.dark ? wa(0.05) : ba(0.04),
-                        ),
+                      Expanded(
                         child: tx(
-                          stdioJson,
-                          12,
-                          w: w500,
-                          c: P.ink,
-                          lines: 14,
-                          h: 1.45,
+                          '${cfg.token.substring(0, 8)}••••••••${cfg.token.substring(cfg.token.length - 4)}',
+                          13,
+                          w: w600,
+                          c: P.muted,
+                          tnum: true,
                         ),
                       ),
-                      const SizedBox(height: 14),
                       Btn(
-                        label: l.mcpCopyStdioConfig,
-                        size: BtnSize.m,
+                        label: l.actionCopy,
+                        size: BtnSize.s,
                         kind: BtnKind.secondary,
-                        onTap: () => _copy(stdioJson, l.mcpStdioConfigLabel),
+                        onTap: () => _copy(cfg.token, 'Bearer Token'),
+                      ),
+                      const SizedBox(width: 8),
+                      Btn(
+                        label: l.actionReset,
+                        size: BtnSize.s,
+                        kind: BtnKind.secondary,
+                        onTap: () => app.updateMcpConfig(
+                          cfg.copyWith(token: McpConfig.generateToken()),
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
       ],
+    );
+    final rightCol = Column(
+      children: [
+        _Section(
+          title: l.mcpHttpConfigTitle,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                tx(
+                  l.mcpHttpConfigDesc,
+                  13,
+                  w: w500,
+                  c: P.muted,
+                  lines: 2,
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: squircle(
+                    12,
+                    color: P.dark ? wa(0.05) : ba(0.04),
+                  ),
+                  child: tx(
+                    httpJson,
+                    12,
+                    w: w500,
+                    c: P.ink,
+                    lines: 12,
+                    h: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Btn(
+                  label: l.mcpCopyHttpConfig,
+                  size: BtnSize.m,
+                  kind: BtnKind.primary,
+                  onTap: () => _copy(httpJson, l.mcpHttpConfigLabel),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 28),
+        _Section(
+          title: l.mcpStdioConfigTitle,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                tx(
+                  l.mcpStdioConfigDesc,
+                  13,
+                  w: w500,
+                  c: P.muted,
+                  lines: 2,
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: squircle(
+                    12,
+                    color: P.dark ? wa(0.05) : ba(0.04),
+                  ),
+                  child: tx(
+                    stdioJson,
+                    12,
+                    w: w500,
+                    c: P.ink,
+                    lines: 14,
+                    h: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Btn(
+                  label: l.mcpCopyStdioConfig,
+                  size: BtnSize.m,
+                  kind: BtnKind.secondary,
+                  onTap: () => _copy(stdioJson, l.mcpStdioConfigLabel),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 1048),
+      child: LayoutBuilder(
+        builder: (_, box) {
+          if (box.maxWidth < 960) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [leftCol, const SizedBox(height: 28), rightCol],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: leftCol),
+              const SizedBox(width: 24),
+              Expanded(child: rightCol),
+            ],
+          );
+        },
+      ),
     );
   }
 }

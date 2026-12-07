@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../cover_color.dart';
 import '../data.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../menus.dart';
 import '../music/models.dart' as m;
 import '../sort_order.dart';
@@ -89,38 +90,62 @@ class LibraryPage extends StatelessWidget {
           );
       }
     }
-    return Stack(
-      children: [
-        Positioned.fill(
-          top: _headerH,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 280),
-            switchInCurve: Curves.easeOutCubic,
-            transitionBuilder: (c, a) => FadeTransition(
-              opacity: a,
-              child: SlideTransition(
-                position: Tween(
-                  begin: const Offset(0, 0.015),
-                  end: Offset.zero,
-                ).animate(a),
-                child: c,
-              ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compactHeader = box.maxWidth < 960;
+        final content = AnimatedSwitcher(
+          duration: const Duration(milliseconds: 280),
+          switchInCurve: Curves.easeOutCubic,
+          transitionBuilder: (c, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.015),
+                end: Offset.zero,
+              ).animate(a),
+              child: c,
             ),
-            layoutBuilder: (cur, prev) =>
-                Stack(fit: StackFit.expand, children: [...prev, ?cur]),
-            child: KeyedSubtree(key: ValueKey(tab), child: body),
           ),
-        ),
-        _LibraryHeader(active: tab, right: right),
-      ],
+          layoutBuilder: (cur, prev) =>
+              Stack(fit: StackFit.expand, children: [...prev, ?cur]),
+          child: KeyedSubtree(key: ValueKey(tab), child: body),
+        );
+        if (compactHeader) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _LibraryHeader(
+                active: tab,
+                right: right,
+                compact: true,
+                padX: pagePadX(box.maxWidth),
+              ),
+              Expanded(child: content),
+            ],
+          );
+        }
+        return Stack(
+          children: [
+            Positioned.fill(top: _headerH, child: content),
+            _LibraryHeader(active: tab, right: right),
+          ],
+        );
+      },
     );
   }
 }
 
 class _LibraryHeader extends StatelessWidget {
-  const _LibraryHeader({required this.active, this.right});
+  const _LibraryHeader({
+    required this.active,
+    this.right,
+    this.compact = false,
+    this.padX = 40,
+  });
   final String active;
   final Widget? right;
+  final bool compact;
+  final double padX;
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +167,49 @@ class _LibraryHeader extends StatelessWidget {
     ];
     final selected = math.max(0, tabs.indexWhere((t) => t.$3 == active));
     // The whole library is empty (no music source added, no local songs): show only the empty state, no tabs or Coverflow
-    if (!pending && lib == null) return const SizedBox(height: _headerH);
+    if (!pending && lib == null) {
+      return SizedBox(height: compact ? 24 : _headerH);
+    }
+    if (compact) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(padX, 44, padX, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: LineTabs(
+                      showLine: false,
+                      items: [for (final t in tabs) (t.$1, t.$2)],
+                      selected: selected,
+                      onChanged: (i) => app.replace('/library/${tabs[i].$3}'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                IconBtn(
+                  key: const Key('library-coverflow'),
+                  'coverflow',
+                  size: BtnSize.m,
+                  tip: 'Coverflow',
+                  onTap: () => app.go('/coverflow/$active'),
+                ),
+              ],
+            ),
+            if (right != null) ...[
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: right!,
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     return SizedBox(
       height: _headerH,
       child: Stack(
@@ -2066,73 +2133,91 @@ class _SongRowView extends StatelessWidget {
           14,
           color: playing || h ? P.surface : P.surface.withValues(alpha: 0),
         ),
-        child: Row(
-          children: [
-            RowIndex(
-              n: s.n,
-              hover: h && !off,
-              current: playing,
-              playing: app.playing,
-              width: 48,
-              align: Alignment.center,
-              onTap: off ? null : play,
-            ),
-            Cover(s.cover, w: 40, h: 40, r: 8),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 456,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  tx(
-                    s.title,
-                    15,
-                    w: w700,
-                    f: F.semi,
-                    c: playing ? accent : (off ? P.faint : P.ink),
-                  ),
-                  const SizedBox(height: 4),
-                  LinkText(
-                    joinLinks([artistLinks(app, track)]),
-                    style: ts(13, w: w500, c: P.muted),
-                  ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final w = box.maxWidth;
+            final showAdded = w >= 740;
+            final showAlbum = w >= 540;
+            final full = w >= 980;
+            final titleCol = Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                tx(
+                  s.title,
+                  15,
+                  w: w700,
+                  f: F.semi,
+                  c: playing ? accent : (off ? P.faint : P.ink),
+                ),
+                const SizedBox(height: 4),
+                LinkText(
+                  joinLinks([artistLinks(app, track)]),
+                  style: ts(13, w: w500, c: P.muted),
+                ),
+              ],
+            );
+            final albumCol = LinkText(
+              albumLinks(app, track),
+              style: ts(13, w: w500, c: P.muted),
+            );
+            return Row(
+              children: [
+                RowIndex(
+                  n: s.n,
+                  hover: h && !off,
+                  current: playing,
+                  playing: app.playing,
+                  width: w < 540 ? 36 : 48,
+                  align: Alignment.center,
+                  onTap: off ? null : play,
+                ),
+                Cover(s.cover, w: 40, h: 40, r: 8),
+                const SizedBox(width: 12),
+                if (full) ...[
+                  SizedBox(width: 456, child: titleCol),
+                  SizedBox(width: 300, child: albumCol),
+                  Expanded(child: tx(s.added, 13, w: w500, c: P.faint)),
+                ] else ...[
+                  Expanded(flex: 5, child: titleCol),
+                  if (showAlbum) ...[
+                    const SizedBox(width: 12),
+                    Expanded(flex: 3, child: albumCol),
+                  ],
+                  if (showAdded) ...[
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 104,
+                      child: tx(s.added, 13, w: w500, c: P.faint),
+                    ),
+                  ],
                 ],
-              ),
-            ),
-            SizedBox(
-              width: 300,
-              child: LinkText(
-                albumLinks(app, track),
-                style: ts(13, w: w500, c: P.muted),
-              ),
-            ),
-            Expanded(
-              child: tx(s.added, 13, w: w500, c: P.faint),
-            ),
-            // Same as the album page: a heart appears on hover, liked songs always show a red heart
-            AnimatedOpacity(
-              duration: fast,
-              opacity: h || liked ? 1 : 0,
-              child: HeartSmall(
-                liked: liked,
-                onTap: () => app.toggleLike(track),
-              ),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 36,
-              child: tx(
-                s.dur,
-                13,
-                w: w500,
-                c: P.faint,
-                tnum: true,
-                align: TextAlign.right,
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
+                const SizedBox(width: 8),
+                // Same as the album page: a heart appears on hover, liked songs always show a red heart
+                AnimatedOpacity(
+                  duration: fast,
+                  opacity: h || liked ? 1 : 0,
+                  child: HeartSmall(
+                    liked: liked,
+                    onTap: () => app.toggleLike(track),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 36,
+                  child: tx(
+                    s.dur,
+                    13,
+                    w: w500,
+                    c: P.faint,
+                    tnum: true,
+                    align: TextAlign.right,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+            );
+          },
         ),
       ),
     );

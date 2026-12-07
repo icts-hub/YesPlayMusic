@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import 'data.dart';
 import 'l10n/l10n.dart';
+import 'layout.dart';
 import 'menus.dart';
 import 'pages/album.dart';
 import 'pages/coverflow.dart';
@@ -224,100 +226,142 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     final app = context.app;
     _syncWindowPrefs(app.keepRunning, context.l10n);
     final full = app.path.startsWith('/coverflow');
-    final underlay = Stack(
-      children: [
-        if (full) ...[
-          const Positioned.fill(child: RepaintBoundary(child: PageHost())),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: TipScope(
-              child: RepaintBoundary(
-                child: MiniPlayer(onDark: true, collapse: true),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final tight = !full && isTightWidth(box.maxWidth);
+        final portraitNp = isPortraitSize(box.biggest);
+        final underlay = Stack(
+          children: [
+            if (full) ...[
+              const Positioned.fill(child: RepaintBoundary(child: PageHost())),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: TipScope(
+                  child: RepaintBoundary(
+                    child: MiniPlayer(onDark: true, collapse: true),
+                  ),
+                ),
               ),
-            ),
+            ] else if (tight) ...[
+              const Positioned(
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 60,
+                child: RepaintBoundary(child: PageHost()),
+              ),
+              Positioned(
+                left: 64,
+                right: WindowButtons.shown ? 144 : 24,
+                top: 0,
+                height: 48,
+                child: const DragWindow(),
+              ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 60,
+                child: TipScope(
+                  child: RepaintBoundary(
+                    child: MiniPlayer(compactBottom: true),
+                  ),
+                ),
+              ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 60,
+                child: RepaintBoundary(child: _BottomNavBar()),
+              ),
+            ] else ...[
+              // Page, sidebar and player bar each get a RepaintBoundary, so the
+              // player bar's progress updates don't re-record the whole page.
+              // Don't clip the left side of the page: cover shadows etc. can extend under the sidebar instead of being cut at x72.
+              // The sidebar is painted above the page, so icons are unaffected.
+              const Positioned(
+                left: 72,
+                top: 0,
+                right: 0,
+                bottom: 0,
+                child: ClipRect(
+                  clipper: _BleedLeft(),
+                  child: RepaintBoundary(child: PageHost()),
+                ),
+              ),
+              const Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 72,
+                child: RepaintBoundary(child: Rail()),
+              ),
+              // The empty area of the top title bar supports dragging and double-click to zoom (avoiding the back button on the left and buttons on the right)
+              const Positioned(
+                left: 168,
+                right: 96,
+                top: 0,
+                height: 72,
+                child: DragWindow(),
+              ),
+              const Positioned(
+                left: 72,
+                right: 0,
+                bottom: 0,
+                child: TipScope(child: RepaintBoundary(child: MiniPlayer())),
+              ),
+            ],
+          ],
+        );
+        return Container(
+          color: P.ground,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: AnimatedBuilder(
+                  animation: _npController,
+                  builder: (context, child) {
+                    // Keep the underlay live until the opaque page finishes opening;
+                    // npOpen turning false restores it before the closing frames.
+                    final culled =
+                        app.npOpen &&
+                        _npController.status == AnimationStatus.completed;
+                    return Visibility(
+                      key: const Key('now-playing-underlay'),
+                      visible: !culled,
+                      maintainState: true,
+                      child: child!,
+                    );
+                  },
+                  child: underlay,
+                ),
+              ),
+              Positioned.fill(child: NowPlayingHost(controller: _npController)),
+              // Plugin dialogs live in the Shell rather than in the root Overlay:
+              // app dialogs opened as overlay entries stay above them instead of being removed or replaced.
+              const Positioned.fill(child: PluginDialogLayer()),
+              const Positioned.fill(child: SignInPromptLayer()),
+              // Toasts sit at the bottom, 12 above the player bar, centered in the page area like the player bar:
+              // floating player bar bottom 16 + height 64; on Now Playing the bar's bottom is 32 + height 72.
+              Positioned(
+                left: full || app.npOpen || tight ? 0 : 72,
+                right: 0,
+                bottom: app.npOpen
+                    ? (portraitNp ? 156 : 116)
+                    : (tight
+                          ? (app.hasQueue ? 140 : 72)
+                          : (app.hasQueue ? 92 : 32)),
+                child: const ToastView(),
+              ),
+              // Windows has no system title bar; the caption buttons sit above every page
+              if (WindowButtons.shown)
+                const Positioned(top: 0, right: 0, child: WindowButtons()),
+            ],
           ),
-        ] else ...[
-          // Page, sidebar and player bar each get a RepaintBoundary, so the
-          // player bar's progress updates don't re-record the whole page.
-          // Don't clip the left side of the page: cover shadows etc. can extend under the sidebar instead of being cut at x72.
-          // The sidebar is painted above the page, so icons are unaffected.
-          const Positioned(
-            left: 72,
-            top: 0,
-            right: 0,
-            bottom: 0,
-            child: ClipRect(
-              clipper: _BleedLeft(),
-              child: RepaintBoundary(child: PageHost()),
-            ),
-          ),
-          const Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 72,
-            child: RepaintBoundary(child: Rail()),
-          ),
-          // The empty area of the top title bar supports dragging and double-click to zoom (avoiding the back button on the left and buttons on the right)
-          const Positioned(
-            left: 168,
-            right: 96,
-            top: 0,
-            height: 72,
-            child: DragWindow(),
-          ),
-          const Positioned(
-            left: 72,
-            right: 0,
-            bottom: 0,
-            child: TipScope(child: RepaintBoundary(child: MiniPlayer())),
-          ),
-        ],
-      ],
-    );
-    return Container(
-      color: P.ground,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedBuilder(
-              animation: _npController,
-              builder: (context, child) {
-                // Keep the underlay live until the opaque page finishes opening;
-                // npOpen turning false restores it before the closing frames.
-                final culled =
-                    app.npOpen &&
-                    _npController.status == AnimationStatus.completed;
-                return Visibility(
-                  key: const Key('now-playing-underlay'),
-                  visible: !culled,
-                  maintainState: true,
-                  child: child!,
-                );
-              },
-              child: underlay,
-            ),
-          ),
-          Positioned.fill(child: NowPlayingHost(controller: _npController)),
-          // Plugin dialogs live in the Shell rather than in the root Overlay:
-          // app dialogs opened as overlay entries stay above them instead of being removed or replaced.
-          const Positioned.fill(child: PluginDialogLayer()),
-          const Positioned.fill(child: SignInPromptLayer()),
-          // Toasts sit at the bottom, 12 above the player bar, centered in the page area like the player bar:
-          // floating player bar bottom 16 + height 64; on Now Playing the bar's bottom is 32 + height 72.
-          Positioned(
-            left: full || app.npOpen ? 0 : 72,
-            right: 0,
-            bottom: app.npOpen ? 116 : (app.hasQueue ? 92 : 32),
-            child: const ToastView(),
-          ),
-          // Windows has no system title bar; the caption buttons sit above every page
-          if (WindowButtons.shown)
-            const Positioned(top: 0, right: 0, child: WindowButtons()),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -328,7 +372,8 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 /// - local music: the Music icon.
 /// Click (or right-click) opens the "Music source" menu, which also leads to the profile page.
 class _Avatar extends StatelessWidget {
-  const _Avatar();
+  const _Avatar({this.size = 40});
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -344,7 +389,7 @@ class _Avatar extends StatelessWidget {
     final content = pending
         ? SizedBox.square(
             key: const ValueKey('pending'),
-            dimension: 40,
+            dimension: size,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -355,13 +400,13 @@ class _Avatar extends StatelessWidget {
         : img.isNotEmpty
         ? KeyedSubtree(
             key: ValueKey('avatar:$id:$img'),
-            child: Cover(img, w: 40, h: 40, r: 20),
+            child: Cover(img, w: size, h: size, r: size / 2),
           )
         : SourceIcon(
             key: ValueKey('icon:$id'),
             id: id,
             name: name,
-            size: 40,
+            size: size,
             round: true,
           );
     return Tap(
@@ -372,8 +417,8 @@ class _Avatar extends StatelessWidget {
       builder: (_, h, p) => PressScale(
         pressed: p,
         child: SizedBox(
-          width: 40,
-          height: 40,
+          width: size,
+          height: size,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -397,7 +442,11 @@ class _Avatar extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.all(2),
                     decoration: squircle(7, color: P.ground),
-                    child: SourceIcon(id: id, name: name, size: 16),
+                    child: SourceIcon(
+                      id: id,
+                      name: name,
+                      size: size < 36 ? 14 : 16,
+                    ),
                   ),
                 ),
             ],
@@ -836,11 +885,89 @@ class Rail extends StatelessWidget {
   }
 }
 
+class _BottomNavBar extends StatelessWidget {
+  const _BottomNavBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final path = app.path;
+    bool on(String p) => path.startsWith(p);
+    return Container(
+      key: const ValueKey('bottom-nav-bar'),
+      height: 60,
+      decoration: BoxDecoration(
+        color: P.ground,
+        border: Border(
+          top: BorderSide(color: P.dark ? wa(0.08) : ba(0.08)),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          if (app.hasHome)
+            _NavBtn(
+              'home',
+              context.l10n.navHome,
+              on('/home'),
+              () => app.goTab(0),
+              box: 44,
+              iconSize: 22,
+            ),
+          if (app.hasDiscover)
+            _NavBtn(
+              'compass',
+              context.l10n.navDiscover,
+              on('/discover'),
+              () => app.goTab(1),
+              box: 44,
+              iconSize: 22,
+            ),
+          _NavBtn(
+            'library',
+            context.l10n.navLibrary,
+            on('/library') || on('/album') || on('/playlist'),
+            () => app.goTab(2),
+            box: 44,
+            iconSize: 22,
+          ),
+          _NavBtn(
+            'search',
+            context.l10n.navSearch,
+            on('/search'),
+            () => app.goTab(3),
+            box: 44,
+            iconSize: 22,
+          ),
+          _NavBtn(
+            'gear',
+            context.l10n.navSettings,
+            on('/settings'),
+            () => app.go('/settings'),
+            box: 44,
+            iconSize: 22,
+          ),
+          const _Avatar(size: 32),
+        ],
+      ),
+    );
+  }
+}
+
 class _NavBtn extends StatelessWidget {
-  const _NavBtn(this.icon, this.label, this.active, this.onTap);
+  const _NavBtn(
+    this.icon,
+    this.label,
+    this.active,
+    this.onTap, {
+    this.box = 48,
+    this.iconSize = 24,
+  });
   final String icon, label;
   final bool active;
   final VoidCallback onTap;
+  final double box, iconSize;
 
   @override
   Widget build(BuildContext context) {
@@ -852,11 +979,11 @@ class _NavBtn extends StatelessWidget {
         pressed: p,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          width: 48,
-          height: 48,
+          width: box,
+          height: box,
           alignment: Alignment.center,
           decoration: squircle(
-            16,
+            box < 46 ? 14 : 16,
             color: active
                 ? glass(P.raised)
                 : (h
@@ -865,7 +992,7 @@ class _NavBtn extends StatelessWidget {
           ),
           child: Ico(
             icon,
-            size: 24,
+            size: iconSize,
             color: active || h ? navIcoInk(P.dark) : navIcoMuted(P.dark),
           ),
         ),
@@ -913,7 +1040,12 @@ class _Seg extends StatelessWidget {
 }
 
 class MiniPlayer extends StatefulWidget {
-  const MiniPlayer({super.key, this.onDark = false, this.collapse = false});
+  const MiniPlayer({
+    super.key,
+    this.onDark = false,
+    this.collapse = false,
+    this.compactBottom = false,
+  });
 
   /// Clear space below page controls, including the fade above the bar.
   static const bottomInset = 110.0;
@@ -922,6 +1054,9 @@ class MiniPlayer extends StatefulWidget {
 
   /// In Coverflow, "Collapse" is added at the far left (final v33); with an empty queue only this part remains
   final bool collapse;
+
+  /// True when docked right above the portrait bottom nav bar.
+  final bool compactBottom;
 
   @override
   State<MiniPlayer> createState() => _MiniPlayerState();
@@ -943,110 +1078,317 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
     // Hidden when the queue is empty (final · empty state); Coverflow keeps the collapse button
     if (!app.hasQueue && !widget.collapse) return const SizedBox();
-    return SizedBox(
-      height: 260,
-      child: Stack(
-        children: [
-          // Bottom gradient so content fades as it slides under the player bar
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: MiniPlayer.bottomInset,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      fade.withValues(alpha: 0),
-                      fade.withValues(alpha: 0.9),
-                      fade,
-                    ],
-                    stops: const [0, 0.45, 1],
+    return LayoutBuilder(
+      builder: (context, box) {
+        final availW = box.maxWidth;
+        final tight = availW < Breakpoints.tight;
+        final fadeHeight = widget.compactBottom ? 84.0 : MiniPlayer.bottomInset;
+        final totalHeight = tight ? 84.0 : 260.0;
+        final barBottom = widget.compactBottom ? 8.0 : 16.0;
+
+        Widget bar;
+        if (!app.hasQueue) {
+          bar = collapseSeg;
+        } else if (tight) {
+          bar = Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: _CompactMiniPill(
+              onDark: onDark,
+              collapse: widget.collapse,
+            ),
+          );
+        } else {
+          final minFull = widget.collapse ? 1044.0 : 984.0;
+          final fullBar = availW >= minFull;
+          final showModeBtns = fullBar || availW >= 860;
+          final nowW = fullBar ? 264.0 : (availW >= 840 ? 232.0 : 204.0);
+          final ctlBtnW = fullBar ? 52.0 : 46.0;
+          final fixedW =
+              (widget.collapse ? 58.0 : 0.0) +
+              nowW +
+              6.0 +
+              (showModeBtns ? 116.0 : 0.0) +
+              (ctlBtnW * 3) +
+              6.0 +
+              52.0 +
+              6.0 +
+              52.0 +
+              24.0;
+          final remForLyric = availW - fixedW - 6.0;
+          final showLyric = fullBar || remForLyric >= 120.0;
+          final lyricW = fullBar ? 300.0 : remForLyric.clamp(120.0, 300.0);
+          bar = Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (widget.collapse) ...[
+                collapseSeg,
+                const SizedBox(width: 6),
+              ],
+              _NowSeg(
+                onDark: onDark,
+                width: showLyric
+                    ? nowW
+                    : math.min(340.0, nowW + math.max(0.0, remForLyric)),
+              ),
+              if (showLyric) ...[
+                const SizedBox(width: 6),
+                // Progress repaints stay inside this section
+                RepaintBoundary(
+                  child: _LyricSeg(onDark: onDark, width: lyricW),
+                ),
+              ],
+              if (showModeBtns) ...[
+                const SizedBox(width: 6),
+                _IconSeg(
+                  icon: 'shuffle',
+                  tip: app.shuffle
+                      ? context.l10n.miniShuffleOn
+                      : context.l10n.actionShuffle,
+                  color: app.shuffle ? accent : pal.muted,
+                  dot: app.shuffle,
+                  onDark: onDark,
+                  onTap: app.toggleShuffle,
+                ),
+              ],
+              const SizedBox(width: 6),
+              _ControlsSeg(onDark: onDark, btnWidth: ctlBtnW),
+              if (showModeBtns) ...[
+                const SizedBox(width: 6),
+                _IconSeg(
+                  icon: app.repeatMode == LoopMode.one
+                      ? 'repeat-one'
+                      : 'repeat',
+                  tip: switch (app.repeatMode) {
+                    LoopMode.all => context.l10n.miniRepeatOn,
+                    LoopMode.one => context.l10n.miniRepeatOne,
+                    LoopMode.off => context.l10n.miniRepeatOff,
+                  },
+                  color: app.repeatMode != LoopMode.off ? accent : pal.muted,
+                  dot: app.repeatMode != LoopMode.off,
+                  onDark: onDark,
+                  onTap: app.toggleRepeat,
+                ),
+              ],
+              const SizedBox(width: 6),
+              VolumeSeg(
+                width: 52,
+                base: 64,
+                radius: 22,
+                bg: pal.floating,
+                fill: pal.dark ? wa(0.18) : ba(0.1),
+                shadow: true,
+                forceDark: onDark,
+              ),
+              const SizedBox(width: 6),
+              _IconSeg(
+                icon: 'queue',
+                tip: context.l10n.miniQueue,
+                color: pal.ink,
+                onDark: onDark,
+                onTap: () => app.openNowPlaying(NpTab.queue),
+              ),
+            ],
+          );
+        }
+
+        return SizedBox(
+          height: totalHeight,
+          child: Stack(
+            children: [
+              // Bottom gradient so content fades as it slides under the player bar
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: fadeHeight,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          fade.withValues(alpha: 0),
+                          fade.withValues(alpha: 0.9),
+                          fade,
+                        ],
+                        stops: const [0, 0.45, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: barBottom,
+                height: tight ? 68 : 240,
+                // Align to the bottom: the expanded volume bar (160) is shorter than this area, so centering would lift the whole player bar.
+                child: Align(alignment: Alignment.bottomCenter, child: bar),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Compact full-width mini player bar for narrow/portrait windows (< 680px).
+class _CompactMiniPill extends StatelessWidget {
+  const _CompactMiniPill({this.onDark = false, this.collapse = false});
+  final bool onDark, collapse;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final t = app.track;
+    final pal = onDark ? Palette.darkPalette : P;
+    Widget ctlBtn(
+      String icon,
+      String tip,
+      double size,
+      VoidCallback onTap, {
+      double width = 34,
+    }) => Tap(
+      tip: tip,
+      onTap: onTap,
+      builder: (_, h, p) => PressScale(
+        pressed: p,
+        down: 0.86,
+        child: Container(
+          width: width,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: squircle(
+            14,
+            color: h ? pal.hover : const Color(0x00000000),
+          ),
+          child: Ico(icon, size: size, color: pal.ink),
+        ),
+      ),
+    );
+
+    return Container(
+      key: const ValueKey('mini-compact-pill'),
+      height: 62,
+      decoration: squircle(
+        20,
+        color: pal.floating,
+        shadows: [_segShadow(pal.dark)],
+        side: pal.dark ? null : BorderSide(color: ba(0.06)),
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 9),
+              child: Row(
+                children: [
+                  if (collapse) ...[
+                    ctlBtn(
+                      'chevron-down',
+                      context.l10n.actionCollapse,
+                      20,
+                      app.back,
+                      width: 32,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Expanded(
+                    child: Tap(
+                      key: const ValueKey('mini-now-seg'),
+                      tip: context.l10n.miniOpenNowPlaying,
+                      onTap: () => app.openNowPlaying(NpTab.lyrics),
+                      onMenu: (pos) =>
+                          showMenu(context, pos, trackMenu(context, t)),
+                      builder: (_, _, _) => Row(
+                        children: [
+                          SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: _SmoothRRectMask(
+                              radius: 12,
+                              child: Cover(t.cover, w: 44, h: 44, r: 0),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                tx(t.title, 14, w: w700, c: pal.ink),
+                                const SizedBox(height: 2),
+                                tx(t.artist, 12, w: w500, c: pal.muted),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  HeartButton(
+                    liked: app.isLiked,
+                    onTap: () => app.toggleLike(),
+                    size: 18,
+                    box: 32,
+                    offColor: pal.muted,
+                  ),
+                  ctlBtn(
+                    'previous',
+                    context.l10n.actionPrev,
+                    20,
+                    app.prev,
+                  ),
+                  ctlBtn(
+                    app.playing ? 'pause' : 'play',
+                    app.playing
+                        ? context.l10n.actionPause
+                        : context.l10n.actionPlay,
+                    24,
+                    app.togglePlay,
+                    width: 38,
+                  ),
+                  ctlBtn(
+                    'next',
+                    context.l10n.actionNext,
+                    20,
+                    app.next,
+                  ),
+                  ctlBtn(
+                    'queue',
+                    context.l10n.miniQueue,
+                    20,
+                    () => app.openNowPlaying(NpTab.queue),
+                  ),
+                ],
+              ),
+            ),
+            // Subtle progress hairline at the bottom edge of the compact pill
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 3,
+              child: IgnorePointer(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: app.pos,
+                  builder: (_, _, _) => Container(
+                    color: pal.dark ? wa(0.08) : ba(0.06),
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: app.progress.clamp(0.0, 1.0),
+                      child: Container(color: accent),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 16,
-            height: 240,
-            // Align to the bottom: the expanded volume bar (160) is shorter than this area, so centering would lift the whole player bar.
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (!app.hasQueue)
-                    collapseSeg
-                  else ...[
-                    if (widget.collapse) ...[
-                      collapseSeg,
-                      const SizedBox(width: 6),
-                    ],
-                    _NowSeg(onDark: onDark),
-                    const SizedBox(width: 6),
-                    // Progress repaints stay inside this section
-                    RepaintBoundary(child: _LyricSeg(onDark: onDark)),
-                    const SizedBox(width: 6),
-                    _IconSeg(
-                      icon: 'shuffle',
-                      tip: app.shuffle
-                          ? context.l10n.miniShuffleOn
-                          : context.l10n.actionShuffle,
-                      color: app.shuffle ? accent : pal.muted,
-                      dot: app.shuffle,
-                      onDark: onDark,
-                      onTap: app.toggleShuffle,
-                    ),
-                    const SizedBox(width: 6),
-                    _ControlsSeg(onDark: onDark),
-                    const SizedBox(width: 6),
-                    _IconSeg(
-                      icon: app.repeatMode == LoopMode.one
-                          ? 'repeat-one'
-                          : 'repeat',
-                      tip: switch (app.repeatMode) {
-                        LoopMode.all => context.l10n.miniRepeatOn,
-                        LoopMode.one => context.l10n.miniRepeatOne,
-                        LoopMode.off => context.l10n.miniRepeatOff,
-                      },
-                      color: app.repeatMode != LoopMode.off
-                          ? accent
-                          : pal.muted,
-                      dot: app.repeatMode != LoopMode.off,
-                      onDark: onDark,
-                      onTap: app.toggleRepeat,
-                    ),
-                    const SizedBox(width: 6),
-                    VolumeSeg(
-                      width: 52,
-                      base: 64,
-                      radius: 22,
-                      bg: pal.floating,
-                      fill: pal.dark ? wa(0.18) : ba(0.1),
-                      shadow: true,
-                      forceDark: onDark,
-                    ),
-                    const SizedBox(width: 6),
-                    _IconSeg(
-                      icon: 'queue',
-                      tip: context.l10n.miniQueue,
-                      color: pal.ink,
-                      onDark: onDark,
-                      onTap: () => app.openNowPlaying(NpTab.queue),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1108,8 +1450,9 @@ class _IconSeg extends StatelessWidget {
 }
 
 class _NowSeg extends StatelessWidget {
-  const _NowSeg({this.onDark = false});
+  const _NowSeg({this.onDark = false, this.width = 264});
   final bool onDark;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -1122,7 +1465,7 @@ class _NowSeg extends StatelessWidget {
       onTap: () => app.openNowPlaying(NpTab.lyrics),
       onMenu: (pos) => showMenu(context, pos, trackMenu(context, t)),
       builder: (_, h, p) => _Seg(
-        width: 264,
+        width: width,
         hover: h,
         onDark: onDark,
         child: Padding(
@@ -1321,8 +1664,9 @@ class HeartButton extends StatelessWidget {
 
 /// The progress bar section: played part is translucent white; a purple line at the edge for hover preview and dragging.
 class _LyricSeg extends StatefulWidget {
-  const _LyricSeg({this.onDark = false});
+  const _LyricSeg({this.onDark = false, this.width = 300});
   final bool onDark;
+  final double width;
 
   @override
   State<_LyricSeg> createState() => _LyricSegState();
@@ -1341,8 +1685,6 @@ class _LyricSeg extends StatefulWidget {
 }) => (position.round(), (width * progress * dpr).round(), lyric);
 
 class _LyricSegState extends State<_LyricSeg> {
-  static const w = 300.0;
-
   DistinctListenable<(int, int, int)>? _shown;
   late AppState _app;
   double _dpr = 2;
@@ -1351,7 +1693,7 @@ class _LyricSegState extends State<_LyricSeg> {
     position: _app.position,
     progress: _app.progress,
     lyric: _app.hasLyrics ? _app.lyricIndex : -1,
-    width: w,
+    width: widget.width,
     dpr: _dpr,
   );
 
@@ -1370,6 +1712,14 @@ class _LyricSegState extends State<_LyricSeg> {
   }
 
   @override
+  void didUpdateWidget(covariant _LyricSeg oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.width != widget.width) {
+      _shown?.select = _key;
+    }
+  }
+
+  @override
   void dispose() {
     _shown?.dispose();
     super.dispose();
@@ -1379,6 +1729,7 @@ class _LyricSegState extends State<_LyricSeg> {
   Widget build(BuildContext context) {
     final app = context.app;
     final pal = widget.onDark ? Palette.darkPalette : P;
+    final w = widget.width;
     return Container(
       width: w,
       height: 64,
@@ -1542,8 +1893,9 @@ class _LyricSegState extends State<_LyricSeg> {
 const _lyricAnim = Duration(milliseconds: 260);
 
 class _ControlsSeg extends StatelessWidget {
-  const _ControlsSeg({this.onDark = false});
+  const _ControlsSeg({this.onDark = false, this.btnWidth = 52});
   final bool onDark;
+  final double btnWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -1555,7 +1907,7 @@ class _ControlsSeg extends StatelessWidget {
       onTap: onTap,
       builder: (_, h, p) => AnimatedContainer(
         duration: fast,
-        width: 52,
+        width: btnWidth,
         height: 64,
         alignment: Alignment.center,
         decoration: squircle(
@@ -1577,7 +1929,7 @@ class _ControlsSeg extends StatelessWidget {
       ),
     );
     return _Seg(
-      width: 156,
+      width: btnWidth * 3,
       onDark: onDark,
       child: Row(
         children: [

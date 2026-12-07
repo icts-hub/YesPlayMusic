@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../cache/requests.dart';
 import '../data.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../menus.dart';
 import '../music/models.dart' as m;
 import '../music/source.dart';
@@ -22,17 +23,22 @@ class ProfilePage extends StatelessWidget {
     final app = context.app;
     final l = context.l10n;
     final s = app.remote ? app.sources[app.sourceId] : null;
-    Widget page(List<Widget> children) => ScrollEdgeFade(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(40, 20, 40, 140),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BackBtn(onTap: app.back),
-            ...children,
-          ],
-        ),
-      ),
+    Widget page(List<Widget> children) => LayoutBuilder(
+      builder: (context, box) {
+        final pad = pagePadX(box.maxWidth);
+        return ScrollEdgeFade(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(pad, 20, pad, 140),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BackBtn(onTap: app.back),
+                ...children,
+              ],
+            ),
+          ),
+        );
+      },
     );
     if (s == null || !s.can(Op.profile)) {
       return page([
@@ -71,21 +77,39 @@ class ProfilePage extends StatelessWidget {
           child: _Stats(source: s.id, profile: p),
         ),
         const SizedBox(height: 40),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (p.topTracks.isNotEmpty) ...[
-              SizedBox(
-                width: 616,
-                child: _TopSongs(source: s.id, profile: p),
-              ),
-              const SizedBox(width: 52),
-            ],
-            if (p.playlists.isNotEmpty)
-              Expanded(
-                child: _Playlists(source: s.id, profile: p),
-              ),
-          ],
+        LayoutBuilder(
+          builder: (context, box) {
+            final stacked = box.maxWidth < 960;
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (p.topTracks.isNotEmpty) ...[
+                    _TopSongs(source: s.id, profile: p),
+                    if (p.playlists.isNotEmpty) const SizedBox(height: 36),
+                  ],
+                  if (p.playlists.isNotEmpty)
+                    _Playlists(source: s.id, profile: p),
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (p.topTracks.isNotEmpty) ...[
+                  SizedBox(
+                    width: 616,
+                    child: _TopSongs(source: s.id, profile: p),
+                  ),
+                  const SizedBox(width: 52),
+                ],
+                if (p.playlists.isNotEmpty)
+                  Expanded(
+                    child: _Playlists(source: s.id, profile: p),
+                  ),
+              ],
+            );
+          },
         ),
       ]),
     );
@@ -101,87 +125,103 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     final p = profile;
-    return Row(
-      children: [
-        Container(
-          width: 120,
-          height: 120,
-          alignment: Alignment.center,
-          clipBehavior: Clip.antiAlias,
-          decoration: const BoxDecoration(
-            color: Color(0xFF6A3FB5),
-            shape: BoxShape.circle,
-          ),
-          child: p.imageUrl.isNotEmpty
-              ? Cover(p.imageUrl, w: 120, h: 120, r: 60)
-              : tx(
-                  p.name.isEmpty ? '?' : p.name.characters.first,
-                  56,
-                  w: w900,
-                  c: white,
-                ),
-        ),
-        const SizedBox(width: 28),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              tx(p.name, 44, w: w800, f: F.wide),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  for (final (i, b) in p.badges.indexed) ...[
-                    UiBadge(b, accented: i == 0),
-                    const SizedBox(width: 8),
-                  ],
-                  if (p.badges.isNotEmpty) const SizedBox(width: 6),
-                  // Items are separated by gaps, with numbers highlighted in the primary color
-                  for (final (i, f) in p.facts.indexed) ...[
-                    if (i > 0) const SizedBox(width: 16),
-                    tx('${f.label} ', 13, w: w600, c: P.muted),
-                    tx(f.value, 13, w: w700, c: P.ink, tnum: true),
-                  ],
-                ],
+    return LayoutBuilder(
+      builder: (context, box) {
+        final narrow = box.maxWidth < 680;
+        final avatarSize = narrow ? 76.0 : 120.0;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: avatarSize,
+              height: avatarSize,
+              alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(
+                color: Color(0xFF6A3FB5),
+                shape: BoxShape.circle,
               ),
-              if (p.signature.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                tx(p.signature, 13, w: w500, c: P.faint),
-              ],
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 44),
-          child: RoundBtn(
-            icon: 'more',
-            tip: context.l10n.actionMore,
-            size: 40,
-            onTap: (ctx) => menuBelow(
-              ctx,
-              MenuSpec(
-                groups: [
-                  [
-                    MenuItem(
-                      'settings',
-                      context.l10n.navSettings,
-                      onTap: () => app.go('/settings'),
+              child: p.imageUrl.isNotEmpty
+                  ? Cover(
+                      p.imageUrl,
+                      w: avatarSize,
+                      h: avatarSize,
+                      r: avatarSize / 2,
+                    )
+                  : tx(
+                      p.name.isEmpty ? '?' : p.name.characters.first,
+                      narrow ? 36 : 56,
+                      w: w900,
+                      c: white,
                     ),
-                    if (source.can(Op.signOut))
-                      MenuItem(
-                        'arrow-left',
-                        context.l10n.actionSignOut,
-                        danger: true,
-                        onTap: () async {
-                          if (await confirmSignOut(context, source)) app.back();
-                        },
-                      ),
+            ),
+            SizedBox(width: narrow ? 16 : 28),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  tx(p.name, narrow ? 28 : 44, w: w800, f: F.wide),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final (i, b) in p.badges.indexed)
+                        UiBadge(b, accented: i == 0),
+                      for (final f in p.facts)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            tx('${f.label} ', 13, w: w600, c: P.muted),
+                            tx(f.value, 13, w: w700, c: P.ink, tnum: true),
+                          ],
+                        ),
+                    ],
+                  ),
+                  if (p.signature.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    tx(p.signature, 13, w: w500, c: P.faint, lines: 2),
                   ],
                 ],
               ),
             ),
-          ),
-        ),
-      ],
+            Padding(
+              padding: EdgeInsets.only(top: narrow ? 4 : 0),
+              child: RoundBtn(
+                icon: 'more',
+                tip: context.l10n.actionMore,
+                size: 40,
+                onTap: (ctx) => menuBelow(
+                  ctx,
+                  MenuSpec(
+                    groups: [
+                      [
+                        MenuItem(
+                          'settings',
+                          context.l10n.navSettings,
+                          onTap: () => app.go('/settings'),
+                        ),
+                        if (source.can(Op.signOut))
+                          MenuItem(
+                            'arrow-left',
+                            context.l10n.actionSignOut,
+                            danger: true,
+                            onTap: () async {
+                              if (await confirmSignOut(context, source)) {
+                                app.back();
+                              }
+                            },
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -216,11 +256,11 @@ class _Stats extends StatelessWidget {
     final topRoute = top == null
         ? null
         : app.artistRouteFor(source, top.artist.id);
-    Widget stat(int i) {
+    Widget stat(int i, {double width = 240}) {
       final x = stats[i];
       final (bg, dark) = _cards[i];
       return _StatCard(
-        width: 240,
+        width: width,
         bg: bg,
         dark: dark,
         onTap: x.link.isEmpty ? null : () => app.go('/library/${x.link}'),
@@ -228,70 +268,100 @@ class _Stats extends StatelessWidget {
       );
     }
 
-    return Row(
-      children: [
-        for (var i = 0; i < stats.length && i < 2; i++) ...[
-          stat(i),
-          const SizedBox(width: 16),
-        ],
-        if (top != null)
-          Expanded(
-            child: _StatCard(
-              width: double.infinity,
-              bg: const Color(0xFFB8CEDD),
-              dark: true,
-              onTap: topRoute == null ? null : () => app.go(topRoute),
-              onMenu: (pos) => showMenu(
-                context,
-                pos,
-                remoteArtistMenu(
-                  context,
-                  source,
-                  id: top.artist.id,
-                  name: top.artist.name,
-                  cover: top.artist.imageUrl,
-                  route: topRoute ?? '',
+    Widget? topCard() {
+      if (top == null) return null;
+      return _StatCard(
+        width: double.infinity,
+        bg: const Color(0xFFB8CEDD),
+        dark: true,
+        onTap: topRoute == null ? null : () => app.go(topRoute),
+        onMenu: (pos) => showMenu(
+          context,
+          pos,
+          remoteArtistMenu(
+            context,
+            source,
+            id: top.artist.id,
+            name: top.artist.name,
+            cover: top.artist.imageUrl,
+            route: topRoute ?? '',
+          ),
+        ),
+        builder: (fg) => Stack(
+          children: [
+            tx(
+              context.l10n.profileTopArtists,
+              13,
+              w: w700,
+              f: F.semi,
+              c: fg.withValues(alpha: 0.7),
+            ),
+            Positioned(
+              left: 0,
+              top: 50,
+              right: 130,
+              child: tx(top.artist.name, 26, w: w900, f: F.wide, c: fg),
+            ),
+            if (top.plays > 0)
+              Positioned(
+                left: 0,
+                top: 92,
+                child: tx(
+                  context.l10n.countPlays(_num(top.plays)),
+                  13,
+                  w: w600,
+                  c: fg.withValues(alpha: 0.7),
                 ),
               ),
-              builder: (fg) => Stack(
-                children: [
-                  tx(
-                    context.l10n.profileTopArtists,
-                    13,
-                    w: w700,
-                    f: F.semi,
-                    c: fg.withValues(alpha: 0.7),
-                  ),
-                  Positioned(
-                    left: 0,
-                    top: 50,
-                    right: 130,
-                    child: tx(top.artist.name, 26, w: w900, f: F.wide, c: fg),
-                  ),
-                  if (top.plays > 0)
-                    Positioned(
-                      left: 0,
-                      top: 92,
-                      child: tx(
-                        context.l10n.countPlays(_num(top.plays)),
-                        13,
-                        w: w600,
-                        c: fg.withValues(alpha: 0.7),
-                      ),
-                    ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Cover(top.artist.imageUrl, w: 110, h: 110, r: 55),
-                  ),
-                ],
-              ),
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Cover(top.artist.imageUrl, w: 110, h: 110, r: 55),
             ),
-          )
-        else
-          const Spacer(),
-        if (stats.length > 2) ...[const SizedBox(width: 16), stat(2)],
-      ],
+          ],
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxWidth < 960;
+        if (compact) {
+          final cols = box.maxWidth < 520 ? 1 : 2;
+          final gap = 12.0;
+          final cellW = (box.maxWidth - gap * (cols - 1)) / cols;
+          final tc = topCard();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (stats.isNotEmpty)
+                Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (var i = 0; i < stats.length; i++)
+                      stat(i, width: cellW),
+                  ],
+                ),
+              if (tc != null) ...[
+                if (stats.isNotEmpty) const SizedBox(height: 12),
+                tc,
+              ],
+            ],
+          );
+        }
+        final tc = topCard();
+        return Row(
+          children: [
+            for (var i = 0; i < stats.length && i < 2; i++) ...[
+              stat(i),
+              const SizedBox(width: 16),
+            ],
+            if (tc != null) Expanded(child: tc) else const Spacer(),
+            if (stats.length > 2) ...[const SizedBox(width: 16), stat(2)],
+          ],
+        );
+      },
     );
   }
 }
@@ -414,7 +484,7 @@ class _TopSongs extends StatelessWidget {
                           showMenu(context, p, trackMenu(context, t)),
                       builder: (_, h, _) => AnimatedContainer(
                         duration: fast,
-                        width: 636,
+                        width: double.infinity,
                         height: 46,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: squircle(

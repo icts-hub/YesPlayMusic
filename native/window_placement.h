@@ -28,8 +28,8 @@
 // Design size and the smallest size the layout supports, in logical pixels.
 #define YPM_WINDOW_DEFAULT_WIDTH 1440
 #define YPM_WINDOW_DEFAULT_HEIGHT 900
-#define YPM_WINDOW_MIN_WIDTH 1280
-#define YPM_WINDOW_MIN_HEIGHT 800
+#define YPM_WINDOW_MIN_WIDTH 460
+#define YPM_WINDOW_MIN_HEIGHT 600
 
 // What ypm_window_parse found.
 #define YPM_WINDOW_HAS_SIZE 1

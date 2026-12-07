@@ -448,120 +448,137 @@ class _ComposerState extends State<_Composer>
         },
         child: FadeTransition(
           opacity: CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _focus.requestFocus(),
-                  child: const ColoredBox(color: Color(0xF20B0B0D)),
-                ),
-              ),
-              const Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 72,
-                child: DragWindow(),
-              ),
-              Positioned(
-                left: 120,
-                right: 120,
-                top: 152,
-                bottom: 168,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final hPad = box.maxWidth < 760
+                  ? 24.0
+                  : (box.maxWidth < 1100 ? 56.0 : 120.0);
+              final topPad = box.maxHeight < 700 ? 72.0 : 152.0;
+              final bottomPad = box.maxHeight < 700 ? 84.0 : 168.0;
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _focus.requestFocus(),
+                      child: const ColoredBox(color: Color(0xF20B0B0D)),
+                    ),
+                  ),
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: 72,
+                    child: DragWindow(),
+                  ),
+                  Positioned(
+                    left: hPad,
+                    right: hPad,
+                    top: topPad,
+                    bottom: bottomPad + 64,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (r == null)
-                          Cover(t.cover, w: 56, h: 56, r: 8)
-                        else
-                          _Avatar(
-                            name: r.userName,
-                            url: r.userImageUrl,
-                            size: 56,
+                        Row(
+                          children: [
+                            if (r == null)
+                              Cover(t.cover, w: 56, h: 56, r: 8)
+                            else
+                              _Avatar(
+                                name: r.userName,
+                                url: r.userImageUrl,
+                                size: 56,
+                              ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  tx(
+                                    r == null
+                                        ? context.l10n.commentWriteTo
+                                        : context.l10n.commentReply,
+                                    13,
+                                    w: w600,
+                                    c: wa(0.6),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  tx(
+                                    r == null ? t.title : r.userName,
+                                    22,
+                                    w: w700,
+                                    f: F.wide,
+                                    c: white,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (r != null) ...[
+                          const SizedBox(height: 20),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 900),
+                            child: _Quote(
+                              m.CommentQuote(
+                                userName: r.userName,
+                                text: r.text,
+                              ),
+                              size: 15,
+                            ),
                           ),
-                        const SizedBox(width: 16),
+                        ],
+                        const SizedBox(height: 32),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              tx(
-                                r == null
-                                    ? context.l10n.commentWriteTo
-                                    : context.l10n.commentReply,
-                                13,
-                                w: w600,
-                                c: wa(0.6),
-                              ),
-                              const SizedBox(height: 4),
-                              tx(
-                                r == null ? t.title : r.userName,
-                                22,
-                                w: w700,
-                                f: F.wide,
-                                c: white,
-                              ),
-                            ],
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 900),
+                            child: _field(r),
                           ),
                         ),
                       ],
                     ),
-                    if (r != null) ...[
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: 900,
-                        child: _Quote(
-                          m.CommentQuote(userName: r.userName, text: r.text),
-                          size: 15,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 40),
-                    Expanded(child: SizedBox(width: 900, child: _field(r))),
-                  ],
-                ),
-              ),
-              Positioned(
-                left: 120,
-                right: 120,
-                bottom: 168,
-                height: 48,
-                child: ListenableBuilder(
-                  listenable: _text,
-                  builder: (_, _) => Row(
-                    children: [
-                      tx(
-                        '${_text.text.characters.length} / $commentLimit',
-                        13,
-                        w: w600,
-                        c: wa(0.6),
-                      ),
-                      const Spacer(),
-                      Btn(
-                        label: context.l10n.actionCancel,
-                        size: BtnSize.l,
-                        onCover: true,
-                        onTap: _close,
-                      ),
-                      const SizedBox(width: 8),
-                      Btn(
-                        label: _sending
-                            ? context.l10n.commentPosting
-                            : (r == null
-                                  ? context.l10n.commentPost
-                                  : context.l10n.commentReply),
-                        size: BtnSize.l,
-                        kind: BtnKind.primary,
-                        enabled: _ready,
-                        onTap: _send,
-                      ),
-                    ],
                   ),
-                ),
-              ),
-            ],
+                  Positioned(
+                    left: hPad,
+                    right: hPad,
+                    bottom: bottomPad,
+                    height: 48,
+                    child: ListenableBuilder(
+                      listenable: _text,
+                      builder: (_, _) => Row(
+                        children: [
+                          tx(
+                            '${_text.text.characters.length} / $commentLimit',
+                            13,
+                            w: w600,
+                            c: wa(0.6),
+                          ),
+                          const Spacer(),
+                          Btn(
+                            label: context.l10n.actionCancel,
+                            size: BtnSize.l,
+                            onCover: true,
+                            onTap: _close,
+                          ),
+                          const SizedBox(width: 8),
+                          Btn(
+                            label: _sending
+                                ? context.l10n.commentPosting
+                                : (r == null
+                                      ? context.l10n.commentPost
+                                      : context.l10n.commentReply),
+                            size: BtnSize.l,
+                            kind: BtnKind.primary,
+                            enabled: _ready,
+                            onTap: _send,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),

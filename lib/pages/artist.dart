@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../cover_color.dart';
 import '../data.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../menus.dart';
 import '../shell.dart';
 import '../state.dart';
@@ -151,43 +154,69 @@ class _ArtistPageState extends State<ArtistPage> {
         Positioned.fill(
           child: ScrollEdgeFade(
             fadeStart: !_sticky,
-            child: SingleChildScrollView(
-              controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(40, 20, 40, 140),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  BackBtn(onTap: app.back),
-                  const SizedBox(height: 32),
-                  FadeIn(
-                    child: Row(
-                      children: [
-                        Cover(d.avatar, w: 148, h: 148, r: 74),
-                        const SizedBox(width: 32),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              tx(
-                                context.l10n.tabArtists,
-                                13,
-                                w: w700,
-                                f: F.semi,
-                                c: P.muted,
-                              ),
-                              const SizedBox(height: 4),
-                              Transform.translate(
-                                offset: const Offset(-2, 0),
-                                child: tx(d.name, 60, w: w900, f: F.wide),
-                              ),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final pad = pagePadX(box.maxWidth);
+                final narrowHeader = box.maxWidth < 760;
+                final avatarSize = narrowHeader ? 96.0 : 148.0;
+                return SingleChildScrollView(
+                  controller: _scroll,
+                  padding: EdgeInsets.fromLTRB(pad, 20, pad, 140),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      BackBtn(onTap: app.back),
+                      SizedBox(height: narrowHeader ? 20 : 32),
+                      FadeIn(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Cover(
+                                  d.avatar,
+                                  w: avatarSize,
+                                  h: avatarSize,
+                                  r: avatarSize / 2,
+                                ),
+                                SizedBox(width: narrowHeader ? 18 : 32),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      tx(
+                                        context.l10n.tabArtists,
+                                        13,
+                                        w: w700,
+                                        f: F.semi,
+                                        c: P.muted,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Transform.translate(
+                                        offset: const Offset(-2, 0),
+                                        child: tx(
+                                          d.name,
+                                          narrowHeader ? 36 : 60,
+                                          w: w900,
+                                          f: F.wide,
+                                          lines: 2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (!narrowHeader) actions(48),
+                              ],
+                            ),
+                            if (narrowHeader) ...[
+                              const SizedBox(height: 16),
+                              actions(42),
                             ],
-                          ),
+                          ],
                         ),
-                        actions(48),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 48),
+                      ),
+                      SizedBox(height: narrowHeader ? 32 : 48),
                   if (d.latest != null || d.hot.isNotEmpty)
                     FadeIn(delay: 60, child: _Top(data: d)),
                   if (tabs.isNotEmpty) ...[
@@ -330,6 +359,8 @@ class _ArtistPageState extends State<ArtistPage> {
                   ],
                 ],
               ),
+            );
+              },
             ),
           ),
         ),
@@ -356,20 +387,24 @@ class _ArtistPageState extends State<ArtistPage> {
                     children: [
                       const Positioned.fill(child: DragWindow()),
                       Positioned.fill(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 40),
-                          child: Row(
-                            children: [
-                              BackBtn(onTap: app.back),
-                              const SizedBox(width: 12),
-                              Cover(d.avatar, w: 40, h: 40, r: 20),
-                              const SizedBox(width: 12),
-                              Flexible(
-                                child: tx(d.name, 20, w: w800, f: F.wide),
-                              ),
-                              const Spacer(),
-                              actions(40),
-                            ],
+                        child: LayoutBuilder(
+                          builder: (context, hBox) => Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: pagePadX(hBox.maxWidth),
+                            ),
+                            child: Row(
+                              children: [
+                                BackBtn(onTap: app.back),
+                                const SizedBox(width: 12),
+                                Cover(d.avatar, w: 40, h: 40, r: 20),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: tx(d.name, 20, w: w800, f: F.wide),
+                                ),
+                                const SizedBox(width: 12),
+                                actions(40),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -465,168 +500,204 @@ class _TopState extends State<_Top> {
     final d = widget.data;
     final l = d.latest;
     final hot = _all ? d.hot : d.hot.take(5).toList();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (l != null) ...[
-          SizedBox(
-            width: 400,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionTitle(context.l10n.artistLatestRelease),
-                const SizedBox(height: 16),
-                Tap(
-                  onTap: () => app.go(l.route),
-                  onMenu: l.menu == null
-                      ? null
-                      : (p) => showMenu(context, p, l.menu!(context)),
-                  builder: (_, h, _) => CoverTone(
-                    coverId: l.cover,
-                    builder: (context, pal) => AnimatedSlide(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOutCubic,
-                      offset: Offset(0, h ? -4 / 276 : 0),
-                      child: Container(
-                        width: 400,
-                        height: 276,
-                        padding: const EdgeInsets.all(22),
-                        decoration: squircle(
-                          28,
-                          // Card background is taken from the latest album cover
-                          color: pal.deep,
-                          shadows: [
-                            BoxShadow(
-                              color: ba(h ? 0.5 : 0),
-                              blurRadius: 40,
-                              offset: const Offset(0, 16),
-                              spreadRadius: -10,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final stacked = box.maxWidth < 860;
+        final cardW = stacked ? math.min(440.0, box.maxWidth) : 400.0;
+        final latestSection = l == null
+            ? null
+            : SizedBox(
+                width: cardW,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SectionTitle(context.l10n.artistLatestRelease),
+                    const SizedBox(height: 16),
+                    Tap(
+                      onTap: () => app.go(l.route),
+                      onMenu: l.menu == null
+                          ? null
+                          : (p) => showMenu(context, p, l.menu!(context)),
+                      builder: (_, h, _) => CoverTone(
+                        coverId: l.cover,
+                        builder: (context, pal) => AnimatedSlide(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          offset: Offset(0, h ? -4 / 276 : 0),
+                          child: Container(
+                            width: cardW,
+                            height: 276,
+                            padding: const EdgeInsets.all(22),
+                            decoration: squircle(
+                              28,
+                              // Card background is taken from the latest album cover
+                              color: pal.deep,
+                              shadows: [
+                                BoxShadow(
+                                  color: ba(h ? 0.5 : 0),
+                                  blurRadius: 40,
+                                  offset: const Offset(0, 16),
+                                  spreadRadius: -10,
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Cover(l.cover, w: 140, h: 140, r: 14),
-                                const SizedBox(width: 22),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      tx(
-                                        l.kind.isEmpty
-                                            ? context.l10n.albumKindAlbum
-                                            : l.kind,
-                                        12,
-                                        w: w700,
-                                        f: F.semi,
-                                        c: wa(0.65),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      tx(l.date, 13, w: w600, c: wa(0.85)),
-                                      const SizedBox(height: 4),
-                                      tx(l.meta, 13, w: w600, c: wa(0.85)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Expanded(
-                                  child: tx(
-                                    l.title,
-                                    26,
-                                    w: w900,
-                                    f: F.wide,
-                                    c: white,
-                                    lines: 2,
-                                    h: 28 / 26,
-                                  ),
-                                ),
-                                Tap(
-                                  tip: context.l10n.actionPlay,
-                                  tipOnCover: true,
-                                  onTap: () => l.play?.call(app),
-                                  builder: (_, hh, p) => PressScale(
-                                    pressed: p,
-                                    hover: hh,
-                                    up: 1.08,
-                                    child: Container(
-                                      width: 56,
-                                      height: 56,
-                                      alignment: Alignment.center,
-                                      decoration: const BoxDecoration(
-                                        color: white,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Ico(
-                                        'play',
-                                        size: 24,
-                                        color: darkInk,
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Cover(l.cover, w: 140, h: 140, r: 14),
+                                    const SizedBox(width: 22),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            tx(
+                                              l.kind.isEmpty
+                                                  ? context.l10n.albumKindAlbum
+                                                  : l.kind,
+                                              12,
+                                              w: w700,
+                                              f: F.semi,
+                                              c: wa(0.65),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            tx(
+                                              l.date,
+                                              13,
+                                              w: w600,
+                                              c: wa(0.85),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            tx(
+                                              l.meta,
+                                              13,
+                                              w: w600,
+                                              c: wa(0.85),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  ],
+                                ),
+                                const Spacer(),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Expanded(
+                                      child: tx(
+                                        l.title,
+                                        26,
+                                        w: w900,
+                                        f: F.wide,
+                                        c: white,
+                                        lines: 2,
+                                        h: 28 / 26,
+                                      ),
+                                    ),
+                                    Tap(
+                                      tip: context.l10n.actionPlay,
+                                      tipOnCover: true,
+                                      onTap: () => l.play?.call(app),
+                                      builder: (_, hh, p) => PressScale(
+                                        pressed: p,
+                                        hover: hh,
+                                        up: 1.08,
+                                        child: Container(
+                                          width: 56,
+                                          height: 56,
+                                          alignment: Alignment.center,
+                                          decoration: const BoxDecoration(
+                                            color: white,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Ico(
+                                            'play',
+                                            size: 24,
+                                            color: darkInk,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 56),
-        ],
-        if (d.hot.isNotEmpty)
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SectionTitle(
-                  context.l10n.artistHotTracks,
-                  allLabel: _all
-                      ? context.l10n.actionCollapse
-                      : context.l10n.actionAll,
-                  onAll: d.hot.length > 5
-                      ? () => setState(() => _all = !_all)
-                      : null,
-                ),
-                const SizedBox(height: 14),
-                Transform.translate(
-                  offset: const Offset(-12, 0),
-                  child: Column(
-                    children: [
-                      for (final (i, t) in hot.indexed)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: _HotRow(
-                            i: i,
-                            track: t,
-                            onPlay: () => app.playList(
-                              d.hot,
-                              start: i,
-                              name: context.l10n.artistHotTracksOf(d.name),
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                    ),
+                  ],
                 ),
+              );
+
+        final hotSection = d.hot.isEmpty
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionTitle(
+                    context.l10n.artistHotTracks,
+                    allLabel: _all
+                        ? context.l10n.actionCollapse
+                        : context.l10n.actionAll,
+                    onAll: d.hot.length > 5
+                        ? () => setState(() => _all = !_all)
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  Transform.translate(
+                    offset: const Offset(-12, 0),
+                    child: Column(
+                      children: [
+                        for (final (i, t) in hot.indexed)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: _HotRow(
+                              i: i,
+                              track: t,
+                              onPlay: () => app.playList(
+                                d.hot,
+                                start: i,
+                                name: context.l10n.artistHotTracksOf(d.name),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (latestSection != null) ...[
+                latestSection,
+                if (hotSection != null) const SizedBox(height: 32),
               ],
-            ),
-          ),
-      ],
+              ?hotSection,
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (latestSection != null) ...[
+              latestSection,
+              const SizedBox(width: 56),
+            ],
+            if (hotSection != null) Expanded(child: hotSection),
+          ],
+        );
+      },
     );
   }
 }

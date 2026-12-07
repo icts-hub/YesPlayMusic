@@ -262,13 +262,23 @@ class _SearchResultsState extends State<SearchResults> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: LineTabs(
-            items: [for (final k in tabs) _tabItem(l, k)],
-            selected: selected,
-            onChanged: (i) => _selectTab(tabs[i]),
-          ),
+        LayoutBuilder(
+          builder: (_, c) {
+            final lineTabs = LineTabs(
+              items: [for (final k in tabs) _tabItem(l, k)],
+              selected: selected,
+              onChanged: (i) => _selectTab(tabs[i]),
+            );
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: c.maxWidth < 720 ? 20 : 40),
+              child: c.maxWidth < 720
+                  ? SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: lineTabs,
+                    )
+                  : lineTabs,
+            );
+          },
         ),
         Expanded(
           child: AnimatedSwitcher(
@@ -444,7 +454,10 @@ class _SearchResultsState extends State<SearchResults> {
 
   Widget _narrowCategoryItem(Widget child, {double width = 600}) => Align(
     alignment: Alignment.topLeft,
-    child: SizedBox(width: width, child: child),
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: width),
+      child: child,
+    ),
   );
 
   // Align non-row headings and sections with the inner 8px padding of hoverable rows.
@@ -461,100 +474,112 @@ class _SearchResultsState extends State<SearchResults> {
     final lists = r[m.SearchKind.playlists]?.playlists ?? const <m.Playlist>[];
     final nSongs = _count(m.SearchKind.tracks),
         nAlbums = _count(m.SearchKind.albums);
-    return Row(
+    final primaryCol = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (songs.isNotEmpty) ...[
-                _gutterInset(_header(l.tabSongs)),
-                const SizedBox(height: 8),
-                _songs(songs, 5),
-                if (nSongs > 5)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
-                    child: _seeAll(
-                      l.searchViewAllSongs(nSongs),
-                      () => _selectTab(m.SearchKind.tracks),
-                    ),
-                  ),
-                const SizedBox(height: 28),
-              ],
-              if (albums.isNotEmpty) ...[
-                _gutterInset(_header(l.tabAlbums)),
-                const SizedBox(height: 10),
-                _gutterInset(
-                  LayoutBuilder(
-                    builder: (_, c) {
-                      final previewLimit = ((c.maxWidth + 16) / (124 + 16))
-                          .floor()
-                          .clamp(1, 8);
-                      final visibleCount = albums.length.clamp(0, previewLimit);
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _albums(albums, visibleCount),
-                          if (nAlbums > visibleCount ||
-                              albumResult?.more == true)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 12),
-                              child: _seeAll(
-                                l.searchViewAllAlbums(nAlbums),
-                                () => _selectTab(m.SearchKind.albums),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (artists.isNotEmpty || lists.isNotEmpty) ...[
-          const SizedBox(width: 16),
-          SizedBox(
-            width: 444,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (artists.isNotEmpty) ...[
-                  _gutterInset(
-                    _header(
-                      l.tabArtistSearch,
-                      right: _seeAll(
-                        l.searchAllCount(_count(m.SearchKind.artists)),
-                        () => _selectTab(m.SearchKind.artists),
-                        chevron: true,
+        if (songs.isNotEmpty) ...[
+          _gutterInset(_header(l.tabSongs)),
+          const SizedBox(height: 8),
+          _songs(songs, 5),
+          if (nSongs > 5)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+              child: _seeAll(
+                l.searchViewAllSongs(nSongs),
+                () => _selectTab(m.SearchKind.tracks),
+              ),
+            ),
+          const SizedBox(height: 28),
+        ],
+        if (albums.isNotEmpty) ...[
+          _gutterInset(_header(l.tabAlbums)),
+          const SizedBox(height: 10),
+          _gutterInset(
+            LayoutBuilder(
+              builder: (_, c) {
+                final previewLimit = ((c.maxWidth + 16) / (124 + 16))
+                    .floor()
+                    .clamp(1, 8);
+                final visibleCount = albums.length.clamp(0, previewLimit);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _albums(albums, visibleCount),
+                    if (nAlbums > visibleCount || albumResult?.more == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: _seeAll(
+                          l.searchViewAllAlbums(nAlbums),
+                          () => _selectTab(m.SearchKind.albums),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _gutterInset(_artists(artists, 2)),
-                  const SizedBox(height: 14),
-                ],
-                if (lists.isNotEmpty) ...[
-                  _gutterInset(
-                    _header(
-                      l.tabPlaylists,
-                      right: _seeAll(
-                        l.searchAllCount(_count(m.SearchKind.playlists)),
-                        () => _selectTab(m.SearchKind.playlists),
-                        chevron: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  _playlists(lists, 4),
-                ],
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ],
       ],
+    );
+    final secondaryCol = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (artists.isNotEmpty) ...[
+          _gutterInset(
+            _header(
+              l.tabArtistSearch,
+              right: _seeAll(
+                l.searchAllCount(_count(m.SearchKind.artists)),
+                () => _selectTab(m.SearchKind.artists),
+                chevron: true,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _gutterInset(_artists(artists, 2)),
+          const SizedBox(height: 14),
+        ],
+        if (lists.isNotEmpty) ...[
+          _gutterInset(
+            _header(
+              l.tabPlaylists,
+              right: _seeAll(
+                l.searchAllCount(_count(m.SearchKind.playlists)),
+                () => _selectTab(m.SearchKind.playlists),
+                chevron: true,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _playlists(lists, 4),
+        ],
+      ],
+    );
+    return LayoutBuilder(
+      builder: (_, box) {
+        if (box.maxWidth < 900) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              primaryCol,
+              if (artists.isNotEmpty || lists.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                secondaryCol,
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: primaryCol),
+            if (artists.isNotEmpty || lists.isNotEmpty) ...[
+              const SizedBox(width: 16),
+              SizedBox(width: 444, child: secondaryCol),
+            ],
+          ],
+        );
+      },
     );
   }
 

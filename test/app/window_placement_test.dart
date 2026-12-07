@@ -216,9 +216,17 @@ void main() {
     });
 
     test('a saved size below the minimum grows to the minimum', () {
-      expect(place((100, 100, 800, 600), [primary]), (
+      expect(place((100, 100, 320, 400), [primary]), (
         adjusted,
-        (100.0, 100.0, 1280.0, 800.0),
+        (100.0, 100.0, 460.0, 600.0),
+      ));
+    });
+
+    test('portrait monitor restores narrow vertical window without widening', () {
+      const portrait = Screen(0, 0, 1080, 1880);
+      expect(place((40, 60, 720, 1400), [portrait]), (
+        restored,
+        (40.0, 60.0, 720.0, 1400.0),
       ));
     });
   });
@@ -287,9 +295,9 @@ void main() {
 
     test('minimum size is applied at the target scale', () {
       const scaled = Screen(0, 0, 2560, 1400, scale: 1.25);
-      final (code, (_, _, w, h)) = place((0, 0, 1000, 700), [scaled]);
+      final (code, (_, _, w, h)) = place((0, 0, 300, 400), [scaled]);
       expect(code, adjusted);
-      expect((w, h), (1600.0, 1000.0));
+      expect((w, h), (575.0, 750.0));
     });
   });
 

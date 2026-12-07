@@ -116,42 +116,54 @@ class ModesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final heroes = modes.take(2).toList();
     final rows = modes.skip(2).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 200,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    return LayoutBuilder(
+      builder: (context, box) {
+        final stackHeroes = box.maxWidth < 760;
+        final rowCols = box.maxWidth < 540 ? 1 : (box.maxWidth < 860 ? 2 : 3);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (stackHeroes)
               for (var i = 0; i < heroes.length; i++) ...[
-                if (i > 0) const SizedBox(width: 24),
-                Expanded(child: _hero(heroes[i])),
-              ],
-              if (heroes.length == 1) const Expanded(child: SizedBox()),
+                if (i > 0) const SizedBox(height: 16),
+                SizedBox(height: 184, child: _hero(heroes[i])),
+              ]
+            else
+              SizedBox(
+                height: 200,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < heroes.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 24),
+                      Expanded(child: _hero(heroes[i])),
+                    ],
+                    if (heroes.length == 1) const Expanded(child: SizedBox()),
+                  ],
+                ),
+              ),
+            for (var r = 0; r < rows.length; r += rowCols) ...[
+              SizedBox(height: stackHeroes ? 14 : 24),
+              SizedBox(
+                height: 80,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = r; i < r + rowCols; i++) ...[
+                      if (i > r) const SizedBox(width: 16),
+                      Expanded(
+                        child: i < rows.length
+                            ? _ModeRow(src: src, mode: rows[i])
+                            : const SizedBox(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
-          ),
-        ),
-        for (var r = 0; r < rows.length; r += 3) ...[
-          const SizedBox(height: 24),
-          SizedBox(
-            height: 80,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = r; i < r + 3; i++) ...[
-                  if (i > r) const SizedBox(width: 16),
-                  Expanded(
-                    child: i < rows.length
-                        ? _ModeRow(src: src, mode: rows[i])
-                        : const SizedBox(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
+          ],
+        );
+      },
     );
   }
 }
