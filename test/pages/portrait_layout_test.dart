@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yesplaymusic/data.dart';
+import 'package:yesplaymusic/layout.dart';
 import 'package:yesplaymusic/music/models.dart' as m;
 import 'package:yesplaymusic/pages/home_sections.dart';
 import 'package:yesplaymusic/pages/now_playing.dart';
@@ -257,6 +258,31 @@ void main() {
           await bootAt(t, size, child: const SettingsPage());
         }
       }
+    },
+  );
+
+  test('portraitUiScale scales high-res portrait monitors and leaves landscape/narrow at 1.0', () {
+    expect(portraitUiScale(const Size(1440, 900)), 1.0);
+    expect(portraitUiScale(const Size(1920, 1080)), 1.0);
+    expect(portraitUiScale(const Size(480, 900)), 1.0);
+    expect(portraitUiScale(const Size(1080, 1920)), closeTo(1080 / 780, 0.001));
+    expect(portraitUiScale(const Size(1440, 2560)), closeTo(1440 / 780, 0.001));
+  });
+
+  testWidgets(
+    'PortraitScaleFrame renders Shell and NowPlaying cleanly at 1440x2560',
+    (t) async {
+      await bootAt(
+        t,
+        const Size(1440, 2560),
+        child: const PortraitScaleFrame(child: Shell()),
+      );
+      expect(find.byKey(const ValueKey('bottom-nav-bar')), findsOneWidget);
+      await bootAt(
+        t,
+        const Size(1440, 2560),
+        child: const PortraitScaleFrame(child: NowPlayingPage()),
+      );
     },
   );
 }

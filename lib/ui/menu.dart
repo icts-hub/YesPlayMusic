@@ -96,9 +96,11 @@ void showMenu(
 }) {
   closeMenu();
   final overlay = Overlay.of(context, rootOverlay: true);
+  final overlayBox = overlay.context.findRenderObject() as RenderBox?;
+  final pos = overlayBox != null ? overlayBox.globalToLocal(global) : global;
   _menuLease.acquire();
   _menuEntry = OverlayEntry(
-    builder: (_) => _MenuLayer(at: global, spec: spec, above: above),
+    builder: (_) => _MenuLayer(at: pos, spec: spec, above: above),
   );
   overlay.insert(_menuEntry!);
 }
@@ -121,8 +123,8 @@ class _MenuLayer extends StatelessWidget {
     for (final panel in _panels) {
       final box = panel.context.findRenderObject() as RenderBox?;
       if (box != null && box.hasSize) {
-        final rect = box.localToGlobal(Offset.zero) & box.size;
-        if (rect.contains(e.position)) return;
+        final local = box.globalToLocal(e.position);
+        if ((Offset.zero & box.size).contains(local)) return;
       }
     }
     closeMenu();
@@ -710,7 +712,10 @@ class _SubMenuHostState extends State<_SubMenuHost> {
         // No room on the right (e.g. the menu is at the right edge): open to the left
         final box = context.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize) {
-          final at = box.localToGlobal(Offset.zero);
+          final overlayBox =
+              Overlay.of(context, rootOverlay: true).context.findRenderObject()
+                  as RenderBox?;
+          final at = box.localToGlobal(Offset.zero, ancestor: overlayBox);
           final screen = MediaQuery.sizeOf(context);
           _left = at.dx + box.size.width + 10 + 248 + 8 > screen.width;
           // No room below (e.g. the menu is at the bottom): open upwards, bottom aligned with this row.

@@ -1,5 +1,7 @@
 // The "Music source" menu popping up from the sidebar avatar (Sketch "插件设置" v2 option C).
 
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -18,8 +20,10 @@ AppModalLease? _lease;
 void showSourceSwitcher(BuildContext anchor) {
   _entry?.remove();
   _lease?.release();
+  final overlay = Overlay.of(anchor, rootOverlay: true);
+  final overlayBox = overlay.context.findRenderObject() as RenderBox?;
   final box = anchor.findRenderObject() as RenderBox;
-  final at = box.localToGlobal(Offset.zero) & box.size;
+  final at = box.localToGlobal(Offset.zero, ancestor: overlayBox) & box.size;
   final lease = AppModalLease()..acquire();
   late final OverlayEntry self;
   void close() {
@@ -33,52 +37,64 @@ void showSourceSwitcher(BuildContext anchor) {
 
   _lease = lease;
   self = _entry = OverlayEntry(
-    builder: (ctx) => Shortcuts(
-      shortcuts: const {
-        SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-      },
-      child: Actions(
-        actions: {
-          DismissIntent: CallbackAction<DismissIntent>(
-            onInvoke: (_) {
-              close();
-              return null;
-            },
-          ),
+    builder: (ctx) {
+      final screen = MediaQuery.sizeOf(ctx);
+      final fitsRight = at.right + 12 + 300 <= screen.width - 12;
+      final left = fitsRight
+          ? at.right + 12
+          : math.max(12.0, math.min(at.right - 300, screen.width - 312));
+      final bottom = fitsRight
+          ? math.max(12.0, screen.height - at.bottom)
+          : math.max(12.0, screen.height - at.top + 12);
+      return Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
         },
-        child: Focus(
-          autofocus: true,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: close,
-                  onSecondaryTap: close,
-                ),
-              ),
-              Positioned(
-                left: at.right + 12,
-                bottom: MediaQuery.sizeOf(ctx).height - at.bottom,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 160),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, t, c) => Opacity(
-                    opacity: t,
-                    child: Transform.translate(
-                      offset: Offset(-6 * (1 - t), 0),
-                      child: c,
-                    ),
+        child: Actions(
+          actions: {
+            DismissIntent: CallbackAction<DismissIntent>(
+              onInvoke: (_) {
+                close();
+                return null;
+              },
+            ),
+          },
+          child: Focus(
+            autofocus: true,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: close,
+                    onSecondaryTap: close,
                   ),
-                  child: _Panel(onClose: close),
                 ),
-              ),
-            ],
+                Positioned(
+                  left: left,
+                  bottom: bottom,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, t, c) => Opacity(
+                      opacity: t,
+                      child: Transform.translate(
+                        offset: fitsRight
+                            ? Offset(-6 * (1 - t), 0)
+                            : Offset(0, 6 * (1 - t)),
+                        child: c,
+                      ),
+                    ),
+                    child: _Panel(onClose: close),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
   Overlay.of(anchor, rootOverlay: true).insert(self);
 }

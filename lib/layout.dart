@@ -69,3 +69,50 @@ double clampDialogWidth(BuildContext context, double preferred) {
   final w = MediaQuery.maybeSizeOf(context)?.width ?? 1440;
   return math.min(preferred, math.max(280.0, w - 32));
 }
+
+/// Automatic UI zoom factor for high-resolution portrait monitors (such as
+/// 1080x1920 or 1440x2560 at 100% OS scaling) so typography, artwork, cards,
+/// and controls scale up crisply to fill the vertical canvas instead of looking
+/// tiny in empty space.
+///
+/// Landscape screens and compact portrait windows (<= 780px logical width) stay
+/// at 1.0x.
+double portraitUiScale(Size size) {
+  if (!isPortraitAspect(size)) return 1.0;
+  if (size.width <= 780) return 1.0;
+  return (size.width / 780.0).clamp(1.0, 2.0);
+}
+
+/// Applies [portraitUiScale] uniformly above the root [Overlay] so the entire
+/// app (pages, bottom nav, mini player, Now Playing, menus, and dialogs) scales
+/// cleanly with razor-sharp vector resolution on tall high-DPI portrait displays.
+class PortraitScaleFrame extends StatelessWidget {
+  const PortraitScaleFrame({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final scale = portraitUiScale(mq.size);
+    if (scale <= 1.001) return child;
+    final virtualSize = Size(mq.size.width / scale, mq.size.height / scale);
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Transform.scale(
+        scale: scale,
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: virtualSize.width,
+          height: virtualSize.height,
+          child: MediaQuery(
+            data: mq.copyWith(
+              size: virtualSize,
+              devicePixelRatio: mq.devicePixelRatio * scale,
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}

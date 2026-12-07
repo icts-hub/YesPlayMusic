@@ -661,9 +661,9 @@ class _PortraitHeader extends StatelessWidget {
     final app = context.app;
     if (hero) {
       final side = math
-          .min(maxWidth * 0.56, maxHeight * 0.30)
-          .clamp(172.0, 400.0);
-      final titleSize = maxWidth < 520 ? 24.0 : 32.0;
+          .min(maxWidth * 0.62, maxHeight * 0.34)
+          .clamp(180.0, 460.0);
+      final titleSize = maxWidth < 520 ? 26.0 : 34.0;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -1258,10 +1258,13 @@ class _LyricRow extends StatelessWidget {
             final lyric = Transform.scale(
               scale: km,
               alignment: scaleAlign,
-              child: CjkText(
-                main,
-                textAlign: align,
-                style: ts(size, w: w900, f: F.wide, c: white, h: 1.1),
+              child: SizedBox(
+                width: double.infinity,
+                child: CjkText(
+                  main,
+                  textAlign: align,
+                  style: ts(size, w: w900, f: F.wide, c: white, h: 1.1),
+                ),
               ),
             );
             final s = sub;
@@ -1277,10 +1280,13 @@ class _LyricRow extends StatelessWidget {
                   child: Transform.scale(
                     scale: ks,
                     alignment: scaleAlign,
-                    child: CjkText(
-                      s,
-                      textAlign: align,
-                      style: ts(subSize, w: w700, c: wa(0.85), h: 1.3),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: CjkText(
+                        s,
+                        textAlign: align,
+                        style: ts(subSize, w: w700, c: wa(0.85), h: 1.3),
+                      ),
                     ),
                   ),
                 ),

@@ -1312,7 +1312,7 @@ class _RemoteSearchPageState extends State<RemoteSearchPage> {
   bool _inside(GlobalKey key, Offset position) {
     final r = key.currentContext?.findRenderObject();
     if (r is! RenderBox || !r.attached) return false;
-    return (r.localToGlobal(Offset.zero) & r.size).contains(position);
+    return (Offset.zero & r.size).contains(r.globalToLocal(position));
   }
 
   void _closeSuggestionsOutside(PointerDownEvent event) {

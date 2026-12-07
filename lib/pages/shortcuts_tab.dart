@@ -62,14 +62,15 @@ class _ShortcutsTabState extends State<ShortcutsTab> {
     _closePopover(notify: false);
     final box = slotContext.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
-    final origin = box.localToGlobal(Offset.zero);
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
+    final origin = box.localToGlobal(Offset.zero, ancestor: overlayBox);
     final anchorRect = origin & box.size;
 
     _app = app;
     app.editingShortcut = true;
     setState(() => _editing = (scope, action));
 
-    final overlay = Overlay.of(context, rootOverlay: true);
     _popoverLease.acquire();
     _popoverEntry = OverlayEntry(
       builder: (_) => _ShortcutEditorOverlay(

@@ -12,6 +12,7 @@ import 'binding.dart';
 import 'cover_color.dart';
 import 'global_shortcuts.dart';
 import 'l10n/l10n.dart';
+import 'layout.dart';
 import 'log.dart';
 import 'music/player.dart';
 import 'media_session.dart';
@@ -163,17 +164,19 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
           listenable: state,
           builder: (context, _) {
             state.applyTheme();
-            return KeyedSubtree(
-              child: AppScope(
-                state: state,
-                child: DefaultTextStyle(
-                  style: ts(14),
-                  child: AppMenuBar(
-                    app: state,
-                    child: Overlay(
-                      initialEntries: [
-                        OverlayEntry(builder: (_) => const Shell()),
-                      ],
+            return PortraitScaleFrame(
+              child: KeyedSubtree(
+                child: AppScope(
+                  state: state,
+                  child: DefaultTextStyle(
+                    style: ts(14),
+                    child: AppMenuBar(
+                      app: state,
+                      child: Overlay(
+                        initialEntries: [
+                          OverlayEntry(builder: (_) => const Shell()),
+                        ],
+                      ),
                     ),
                   ),
                 ),
