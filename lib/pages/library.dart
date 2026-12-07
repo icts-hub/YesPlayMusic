@@ -644,9 +644,17 @@ class _AlbumsBodyState extends State<_AlbumsBody>
         }
         return KeyEventResult.ignored;
       },
-      // The whole block scales with window height, with width converted proportionally, so proportions stay the same at any window size
+      // Landscape desktop keeps the signature horizontal spine shelf; portrait
+      // monitors and narrow windows switch to a full-height vertical album grid
+      // so there is no zoomed single-card crop or empty lower half.
       child: LayoutBuilder(
         builder: (context, box) {
+          final useGrid =
+              isPortraitViewport(context) ||
+              box.maxWidth < Breakpoints.compact;
+          if (useGrid) {
+            return _PortraitAlbumGrid(list: list);
+          }
           final s = (box.maxHeight / _designH).clamp(0.55, 2.0);
           return FittedBox(
             fit: BoxFit.contain,
@@ -819,7 +827,7 @@ class _AlbumsBodyState extends State<_AlbumsBody>
       return a.year > 0 ? '${a.year}' : a.title;
     }
 
-    return _Timeline(
+  return _Timeline(
       from: 0,
       to: math.max(1, list.length - 1).toDouble(),
       positions: positions,
@@ -827,6 +835,147 @@ class _AlbumsBodyState extends State<_AlbumsBody>
       current: sel,
       hoverLabel: when,
       onPick: pick,
+    );
+  }
+}
+
+/// Vertical scrollable album grid used on portrait monitors and narrow windows
+/// instead of the landscape horizontal spine shelf.
+class _PortraitAlbumGrid extends StatelessWidget {
+  const _PortraitAlbumGrid({required this.list});
+  final List<Album> list;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.appRead;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final pad = pagePadX(box.maxWidth);
+        final gap = box.maxWidth < 560 ? 16.0 : 24.0;
+        final availW = math.max(240.0, box.maxWidth - pad * 2);
+        final cols = ((availW + gap) / 260).floor().clamp(2, 4);
+        final cw = ((availW - gap * (cols - 1)) / cols).floorToDouble();
+        // Cover square (cw) + 12 gap + title (~40) + artist/year (~20) + breathing
+        final ch = cw + 76;
+        return ScrollEdgeFade(
+          key: const ValueKey('portrait-album-grid'),
+          child: GridView.builder(
+            padding: EdgeInsets.fromLTRB(pad, 12, pad, 160),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              crossAxisSpacing: gap,
+              mainAxisSpacing: gap + 6,
+              childAspectRatio: cw / ch,
+            ),
+            itemCount: list.length,
+            itemBuilder: (_, i) {
+              final al = list[i];
+              final rel = _releasedText(al);
+              return FadeIn(
+                delay: math.min(i, 12) * 25,
+                dy: 14,
+                child: Tap(
+                  onTap: () => app.go(AppState.albumRoute(al.id)),
+                  onMenu: (pos) => showMenu(context, pos, albumMenu(context, al)),
+                  builder: (_, h, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: cw,
+                        height: cw,
+                        child: AnimatedScale(
+                          duration: fast,
+                          scale: h ? 1.025 : 1,
+                          curve: Curves.easeOutCubic,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Container(
+                                decoration: squircle(
+                                  16,
+                                  color: P.surface,
+                                  shadows: [
+                                    BoxShadow(
+                                      color: ba(h ? 0.36 : 0.16),
+                                      blurRadius: h ? 28 : 14,
+                                      offset: const Offset(0, 10),
+                                      spreadRadius: -6,
+                                    ),
+                                  ],
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Cover(al.cover, w: cw, h: cw, r: 16),
+                              ),
+                              Positioned(
+                                right: 12,
+                                bottom: 12,
+                                child: AnimatedOpacity(
+                                  duration: fast,
+                                  opacity: h ? 1 : 0,
+                                  child: IgnorePointer(
+                                    ignoring: !h,
+                                    child: Tap(
+                                      tip: context.l10n.actionPlay,
+                                      onTap: () => app.playAlbumById(al.id),
+                                      builder: (_, hh, pp) => PressScale(
+                                        pressed: pp,
+                                        hover: hh,
+                                        up: 1.08,
+                                        child: Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: white,
+                                            shape: BoxShape.circle,
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: ba(0.35),
+                                                blurRadius: 16,
+                                                offset: const Offset(0, 6),
+                                              ),
+                                            ],
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: const Ico(
+                                            'play',
+                                            size: 20,
+                                            color: darkInk,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      tx(
+                        al.title,
+                        15,
+                        w: w700,
+                        f: F.semi,
+                        c: h ? accent : P.ink,
+                        lines: 1,
+                      ),
+                      const SizedBox(height: 4),
+                      tx(
+                        rel.isNotEmpty ? '${al.artist} · $rel' : al.artist,
+                        12,
+                        w: w500,
+                        c: P.muted,
+                        lines: 1,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -2587,7 +2736,12 @@ class _PlaylistsBodyState extends State<_PlaylistsBody> {
         .toList();
     return LayoutBuilder(
       builder: (context, box) {
-        final cw = ((box.maxWidth - 80 - 3 * 16) / 4).floorToDouble();
+        final pad = pagePadX(box.maxWidth);
+        final availW = math.max(240.0, box.maxWidth - pad * 2);
+        final cols = isPortraitViewport(context) || box.maxWidth < 960
+            ? ((availW + 16) / 260).floor().clamp(2, 4)
+            : 4;
+        final cw = ((availW - (cols - 1) * 16) / cols).floorToDouble();
         final controller = _controllerFor(app, _playlistTab);
         controller.retune(
           controller.restorationKey,
@@ -2600,9 +2754,9 @@ class _PlaylistsBodyState extends State<_PlaylistsBody> {
             key: ValueKey(_playlistTab),
             child: GridView.builder(
               controller: controller,
-              padding: const EdgeInsets.fromLTRB(40, 8, 40, 120),
+              padding: EdgeInsets.fromLTRB(pad, 8, pad, 160),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 4,
+                crossAxisCount: cols,
                 crossAxisSpacing: 16,
                 mainAxisSpacing: 16,
                 childAspectRatio: cw / 314,
@@ -2807,26 +2961,35 @@ class _ArtistsBodyState extends State<_ArtistsBody> {
       _restorationKey(app),
       restoreToken: artists.length,
     );
-    return ScrollEdgeFade(
-      child: ListView.builder(
-        controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(32, 16, 122, 200),
-        itemCount: artists.length,
-        itemExtent: 56,
-        itemBuilder: (context, i) {
-          final a = artists[i];
-          final subtitle = a.weight <= 0
-              ? ''
-              : lib.tracks.isEmpty
-              ? context.l10n.countAlbums(a.weight)
-              : context.l10n.countSongs(a.weight);
-          return _ArtistRowView(
-            artist: a,
-            subtitle: subtitle,
-            selected: a.name == app.track.artist,
-          );
-        },
-      ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final pad = pagePadX(box.maxWidth);
+        final rightPad =
+            isPortraitViewport(context) || box.maxWidth < Breakpoints.compact
+            ? pad
+            : 122.0;
+        return ScrollEdgeFade(
+          child: ListView.builder(
+            controller: _scroll,
+            padding: EdgeInsets.fromLTRB(pad, 16, rightPad, 200),
+            itemCount: artists.length,
+            itemExtent: 56,
+            itemBuilder: (context, i) {
+              final a = artists[i];
+              final subtitle = a.weight <= 0
+                  ? ''
+                  : lib.tracks.isEmpty
+                  ? context.l10n.countAlbums(a.weight)
+                  : context.l10n.countSongs(a.weight);
+              return _ArtistRowView(
+                artist: a,
+                subtitle: subtitle,
+                selected: a.name == app.track.artist,
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

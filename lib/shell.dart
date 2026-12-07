@@ -228,7 +228,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     final full = app.path.startsWith('/coverflow');
     return LayoutBuilder(
       builder: (context, box) {
-        final tight = !full && isTightWidth(box.maxWidth);
+        final bottomNav = !full && useBottomNav(box.biggest);
         final portraitNp = isPortraitSize(box.biggest);
         final underlay = Stack(
           children: [
@@ -244,12 +244,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                   ),
                 ),
               ),
-            ] else if (tight) ...[
+            ] else if (bottomNav) ...[
               const Positioned(
                 left: 0,
                 top: 0,
                 right: 0,
-                bottom: 60,
+                bottom: 64,
                 child: RepaintBoundary(child: PageHost()),
               ),
               Positioned(
@@ -262,7 +262,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
               const Positioned(
                 left: 0,
                 right: 0,
-                bottom: 60,
+                bottom: 64,
                 child: TipScope(
                   child: RepaintBoundary(
                     child: MiniPlayer(compactBottom: true),
@@ -273,7 +273,7 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                height: 60,
+                height: 64,
                 child: RepaintBoundary(child: _BottomNavBar()),
               ),
             ] else ...[
@@ -346,12 +346,12 @@ class _ShellState extends State<Shell> with SingleTickerProviderStateMixin {
               // Toasts sit at the bottom, 12 above the player bar, centered in the page area like the player bar:
               // floating player bar bottom 16 + height 64; on Now Playing the bar's bottom is 32 + height 72.
               Positioned(
-                left: full || app.npOpen || tight ? 0 : 72,
+                left: full || app.npOpen || bottomNav ? 0 : 72,
                 right: 0,
                 bottom: app.npOpen
                     ? (portraitNp ? 156 : 116)
-                    : (tight
-                          ? (app.hasQueue ? 140 : 72)
+                    : (bottomNav
+                          ? (app.hasQueue ? 148 : 76)
                           : (app.hasQueue ? 92 : 32)),
                 child: const ToastView(),
               ),
@@ -893,64 +893,76 @@ class _BottomNavBar extends StatelessWidget {
     final app = context.app;
     final path = app.path;
     bool on(String p) => path.startsWith(p);
-    return Container(
-      key: const ValueKey('bottom-nav-bar'),
-      height: 60,
-      decoration: BoxDecoration(
-        color: P.ground,
-        border: Border(
-          top: BorderSide(color: P.dark ? wa(0.08) : ba(0.08)),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          if (app.hasHome)
-            _NavBtn(
-              'home',
-              context.l10n.navHome,
-              on('/home'),
-              () => app.goTab(0),
-              box: 44,
-              iconSize: 22,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 720;
+        final btnBox = wide ? 48.0 : 44.0;
+        final icoSz = wide ? 24.0 : 22.0;
+        return Container(
+          key: const ValueKey('bottom-nav-bar'),
+          height: 64,
+          decoration: BoxDecoration(
+            color: P.ground,
+            border: Border(
+              top: BorderSide(color: P.dark ? wa(0.08) : ba(0.08)),
             ),
-          if (app.hasDiscover)
-            _NavBtn(
-              'compass',
-              context.l10n.navDiscover,
-              on('/discover'),
-              () => app.goTab(1),
-              box: 44,
-              iconSize: 22,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  if (app.hasHome)
+                    _NavBtn(
+                      'home',
+                      context.l10n.navHome,
+                      on('/home'),
+                      () => app.goTab(0),
+                      box: btnBox,
+                      iconSize: icoSz,
+                    ),
+                  if (app.hasDiscover)
+                    _NavBtn(
+                      'compass',
+                      context.l10n.navDiscover,
+                      on('/discover'),
+                      () => app.goTab(1),
+                      box: btnBox,
+                      iconSize: icoSz,
+                    ),
+                  _NavBtn(
+                    'library',
+                    context.l10n.navLibrary,
+                    on('/library') || on('/album') || on('/playlist'),
+                    () => app.goTab(2),
+                    box: btnBox,
+                    iconSize: icoSz,
+                  ),
+                  _NavBtn(
+                    'search',
+                    context.l10n.navSearch,
+                    on('/search'),
+                    () => app.goTab(3),
+                    box: btnBox,
+                    iconSize: icoSz,
+                  ),
+                  _NavBtn(
+                    'gear',
+                    context.l10n.navSettings,
+                    on('/settings'),
+                    () => app.go('/settings'),
+                    box: btnBox,
+                    iconSize: icoSz,
+                  ),
+                  _Avatar(size: wide ? 36 : 32),
+                ],
+              ),
             ),
-          _NavBtn(
-            'library',
-            context.l10n.navLibrary,
-            on('/library') || on('/album') || on('/playlist'),
-            () => app.goTab(2),
-            box: 44,
-            iconSize: 22,
           ),
-          _NavBtn(
-            'search',
-            context.l10n.navSearch,
-            on('/search'),
-            () => app.goTab(3),
-            box: 44,
-            iconSize: 22,
-          ),
-          _NavBtn(
-            'gear',
-            context.l10n.navSettings,
-            on('/settings'),
-            () => app.go('/settings'),
-            box: 44,
-            iconSize: 22,
-          ),
-          const _Avatar(size: 32),
-        ],
-      ),
+        );
+      },
     );
   }
 }

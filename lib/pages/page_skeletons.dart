@@ -131,7 +131,7 @@ class AlbumSkeleton extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final pad = pagePadX(box.maxWidth);
-        if (isCompactWidth(box.maxWidth)) {
+        if (useVerticalLayout(context, box.maxWidth)) {
           return Padding(
             padding: EdgeInsets.symmetric(horizontal: pad),
             child: Column(
@@ -260,7 +260,11 @@ class PlaylistSkeleton extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final pad = pagePadX(box.maxWidth);
-        if (box.maxWidth < Breakpoints.wideSplit) {
+        if (useVerticalLayout(
+          context,
+          box.maxWidth,
+          threshold: Breakpoints.wideSplit,
+        )) {
           return Padding(
             padding: EdgeInsets.fromLTRB(pad, 20, pad, 0),
             child: Column(
@@ -404,7 +408,11 @@ class ArtistSkeleton extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final pad = pagePadX(box.maxWidth);
-        final stacked = box.maxWidth < 860;
+        final stacked = useVerticalLayout(
+          context,
+          box.maxWidth,
+          threshold: 860,
+        );
         return ClipRect(
           child: SingleChildScrollView(
             physics: const NeverScrollableScrollPhysics(),

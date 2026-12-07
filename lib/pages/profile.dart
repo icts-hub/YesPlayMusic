@@ -79,7 +79,11 @@ class ProfilePage extends StatelessWidget {
         const SizedBox(height: 40),
         LayoutBuilder(
           builder: (context, box) {
-            final stacked = box.maxWidth < 960;
+            final stacked = useVerticalLayout(
+              context,
+              box.maxWidth,
+              threshold: 960,
+            );
             if (stacked) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,7 +329,11 @@ class _Stats extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, box) {
-        final compact = box.maxWidth < 960;
+        final compact = useVerticalLayout(
+          context,
+          box.maxWidth,
+          threshold: 960,
+        );
         if (compact) {
           final cols = box.maxWidth < 520 ? 1 : 2;
           final gap = 12.0;

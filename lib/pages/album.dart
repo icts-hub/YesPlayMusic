@@ -109,7 +109,7 @@ class _AlbumPageState extends State<AlbumPage> {
         Positioned.fill(
           child: LayoutBuilder(
             builder: (context, box) {
-              final compact = isCompactWidth(box.maxWidth);
+              final compact = useVerticalLayout(context, box.maxWidth);
               final pad = pagePadX(box.maxWidth);
               final actionRow = Wrap(
                 spacing: 10,
@@ -170,8 +170,12 @@ class _AlbumPageState extends State<AlbumPage> {
               );
 
               if (compact) {
-                final coverSide = box.maxWidth < 560 ? 128.0 : 164.0;
-                final titleSize = box.maxWidth < 560 ? 26.0 : 34.0;
+                final coverSide = box.maxWidth < 560
+                    ? 128.0
+                    : (box.maxWidth < 840 ? 168.0 : 216.0);
+                final titleSize = box.maxWidth < 560
+                    ? 26.0
+                    : (box.maxWidth < 840 ? 34.0 : 44.0);
                 return ScrollEdgeFade(
                   fadeStart: false,
                   child: ListView.builder(

@@ -505,7 +505,11 @@ class _PlaylistPageState extends State<PlaylistPage> {
     final canDelete = own && (source?.can(Op.deletePlaylist) ?? false);
     return LayoutBuilder(
       builder: (context, box) {
-        final stacked = box.maxWidth < Breakpoints.wideSplit;
+        final stacked = useVerticalLayout(
+          context,
+          box.maxWidth,
+          threshold: Breakpoints.wideSplit,
+        );
         final pad = pagePadX(box.maxWidth);
         final searchBox = GestureDetector(
           onTap: _focus.requestFocus,
@@ -735,7 +739,9 @@ class _Panel extends StatelessWidget {
     final meta = d.owner.isNotEmpty ? d.owner : l.countTracks(d.total);
     return LayoutBuilder(
       builder: (context, box) {
-        final coverSide = box.maxWidth < 520 ? 104.0 : 128.0;
+        final coverSide = box.maxWidth < 520
+            ? 104.0
+            : (box.maxWidth < 840 ? 132.0 : 168.0);
         return Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),

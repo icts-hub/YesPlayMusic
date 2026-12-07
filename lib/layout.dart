@@ -4,11 +4,12 @@ import 'package:flutter/widgets.dart';
 
 /// Responsive layout breakpoints for portrait monitors and narrow windows.
 ///
-/// Desktop landscape widths (>= 1040px, width >= height) keep the original
-/// layout intact; narrower or taller windows adapt smoothly down to 460 × 600.
+/// Desktop landscape viewports (width >= height and >= 1040px wide) keep the
+/// original layout intact; portrait monitors (1080x1920, 1440x2560, etc.) and
+/// narrow windows adapt to vertical, full-width layouts down to 460x600.
 abstract final class Breakpoints {
-  /// Below this width, the 72px left navigation rail switches to a bottom bar
-  /// and the mini player collapses into a single responsive pill.
+  /// Below this width, the mini player collapses into a single compact pill
+  /// and the left rail moves to the bottom bar even in non-portrait aspect.
   static const tight = 680.0;
 
   /// Below this width, two-column pages (Album, Artist, Settings) stack
@@ -20,12 +21,37 @@ abstract final class Breakpoints {
   static const wideSplit = 1040.0;
 }
 
+/// True when the viewport is noticeably taller than wide (e.g. 9:16 portrait
+/// monitor at any resolution, including 1080x1920 or 1440x2560).
+bool isPortraitAspect(Size size) =>
+    size.width > 0 && size.height > size.width * 1.12;
+
 /// True when the viewport is portrait-oriented or narrow enough to warrant a
 /// vertical layout.
 bool isPortraitSize(Size size) =>
-    size.height > size.width * 1.02 || size.width < Breakpoints.compact;
+    isPortraitAspect(size) || size.width < Breakpoints.compact;
 
-/// True for narrow windows where the left rail moves to the bottom bar.
+/// True when the surrounding window/viewport has a portrait aspect ratio.
+bool isPortraitViewport(BuildContext context) {
+  final size = MediaQuery.maybeSizeOf(context);
+  return size != null && isPortraitAspect(size);
+}
+
+/// True when navigation should move from the 72px left rail to the bottom bar
+/// (either a narrow window or a full portrait monitor where a 2000px vertical
+/// rail leaves an empty strip on the left).
+bool useBottomNav(Size size) =>
+    size.width < Breakpoints.tight || isPortraitAspect(size);
+
+/// True when a page should use vertical stacked layout instead of desktop
+/// side-by-side columns (either narrow width OR a portrait monitor).
+bool useVerticalLayout(
+  BuildContext context,
+  double width, {
+  double threshold = Breakpoints.compact,
+}) => width < threshold || isPortraitViewport(context);
+
+/// True for narrow windows where dense horizontal controls must collapse.
 bool isTightWidth(double width) => width < Breakpoints.tight;
 
 /// True for medium-narrow windows where multi-column layouts stack vertically.

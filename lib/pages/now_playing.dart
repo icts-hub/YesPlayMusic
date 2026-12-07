@@ -656,7 +656,7 @@ class _PortraitHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     if (hero) {
-      final side = math.min(maxWidth * 0.44, maxHeight * 0.24).clamp(148.0, 256.0);
+      final side = math.min(maxWidth * 0.48, maxHeight * 0.28).clamp(156.0, 380.0);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -502,8 +502,12 @@ class _TopState extends State<_Top> {
     final hot = _all ? d.hot : d.hot.take(5).toList();
     return LayoutBuilder(
       builder: (context, box) {
-        final stacked = box.maxWidth < 860;
-        final cardW = stacked ? math.min(440.0, box.maxWidth) : 400.0;
+        final stacked = useVerticalLayout(
+          context,
+          box.maxWidth,
+          threshold: 860,
+        );
+        final cardW = stacked ? math.min(520.0, box.maxWidth) : 400.0;
         final latestSection = l == null
             ? null
             : SizedBox(

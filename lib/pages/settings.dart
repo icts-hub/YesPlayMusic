@@ -129,7 +129,11 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     return LayoutBuilder(
       builder: (context, box) {
-        final compact = box.maxWidth < 840;
+        final compact = useVerticalLayout(
+          context,
+          box.maxWidth,
+          threshold: 840,
+        );
         final pad = pagePadX(box.maxWidth);
         if (compact) {
           return Column(
@@ -341,7 +345,7 @@ class _GeneralTab extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 1048),
       child: LayoutBuilder(
         builder: (_, box) {
-          if (box.maxWidth < 760) {
+          if (box.maxWidth < 760 || isPortraitViewport(context)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [leftCol, const SizedBox(height: 28), rightCol],
@@ -3070,7 +3074,7 @@ class _McpTabState extends State<_McpTab> {
       constraints: const BoxConstraints(maxWidth: 1048),
       child: LayoutBuilder(
         builder: (_, box) {
-          if (box.maxWidth < 960) {
+          if (box.maxWidth < 960 || isPortraitViewport(context)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [leftCol, const SizedBox(height: 28), rightCol],

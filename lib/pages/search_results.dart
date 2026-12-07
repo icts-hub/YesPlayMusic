@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../menus.dart';
 import '../music/models.dart' as m;
 import '../music/source.dart';
@@ -557,7 +558,7 @@ class _SearchResultsState extends State<SearchResults> {
     );
     return LayoutBuilder(
       builder: (_, box) {
-        if (box.maxWidth < 900) {
+        if (useVerticalLayout(context, box.maxWidth, threshold: 900)) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

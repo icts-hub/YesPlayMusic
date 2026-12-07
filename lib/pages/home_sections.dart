@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data.dart';
 import '../l10n/l10n.dart';
+import '../layout.dart';
 import '../menus.dart';
 import '../music/models.dart' as m;
 import '../state.dart';
@@ -118,8 +119,11 @@ class ModesSection extends StatelessWidget {
     final rows = modes.skip(2).toList();
     return LayoutBuilder(
       builder: (context, box) {
+        final portrait = isPortraitViewport(context);
         final stackHeroes = box.maxWidth < 760;
-        final rowCols = box.maxWidth < 540 ? 1 : (box.maxWidth < 860 ? 2 : 3);
+        final rowCols = box.maxWidth < 540
+            ? 1
+            : (box.maxWidth < 860 || portrait ? 2 : 3);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -743,6 +747,25 @@ class _ShelfState extends State<Shelf> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
+      final portrait = isPortraitViewport(context) || c.maxWidth < 720;
+      if (portrait) {
+        final g = c.maxWidth < 560 ? 16.0 : gap;
+        final cols = ((c.maxWidth + g) / 250).floor().clamp(2, 4);
+        final w = ((c.maxWidth - g * (cols - 1)) / cols).floorToDouble();
+        final cards = _cards(context, w);
+        return Column(
+          key: const ValueKey('portrait-shelf-grid'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Head(widget.section.title, sub: widget.section.subtitle),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Wrap(spacing: g, runSpacing: 28, children: cards),
+            ),
+          ],
+        );
+      }
       // Card width follows the window: as many whole cards as fit (about 180 each), plus half a card to hint at scrolling
       final n = ((c.maxWidth + gap) / (180 + gap)).floor().clamp(3, 10);
       final w = ((c.maxWidth - gap * n) / (n + 0.5)).floorToDouble();
@@ -1240,8 +1263,12 @@ class CardGrid extends StatelessWidget {
         ],
         LayoutBuilder(
           builder: (context, c) {
-            final n = ((c.maxWidth + gap) / (180 + gap)).floor().clamp(3, 10);
-            final w = ((c.maxWidth - gap * (n - 1)) / n).floorToDouble();
+            final portrait = isPortraitViewport(context) || c.maxWidth < 720;
+            final g = portrait && c.maxWidth < 560 ? 16.0 : gap;
+            final n = portrait
+                ? ((c.maxWidth + g) / 240).floor().clamp(2, 4)
+                : ((c.maxWidth + g) / (180 + g)).floor().clamp(3, 10);
+            final w = ((c.maxWidth - g * (n - 1)) / n).floorToDouble();
             final cards = <Widget>[
               for (final p in s.playlists)
                 _ShelfCard(
@@ -1299,7 +1326,7 @@ class CardGrid extends StatelessWidget {
             // Covers grow 3% on hover; leave room above and below
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Wrap(spacing: gap, runSpacing: 32, children: cards),
+              child: Wrap(spacing: g, runSpacing: 32, children: cards),
             );
           },
         ),
@@ -1344,71 +1371,82 @@ class _SongGridState extends State<SongGrid> {
     final s = widget.section;
     final ts = [for (final t in s.tracks) Track.of(t.withSource(widget.src))];
     final ok = ts.where((t) => !(t.ref?.unavailable ?? false)).toList();
-    final pages = (ts.length / per).ceil();
-    final page = _page.clamp(0, math.max(0, pages - 1)).toInt();
-    // Height is based on the first (fullest) page; later partial pages align to the top
-    final rows = (math.min(ts.length, per) / cols).ceil();
     void play(Track t) {
       if (app.track.key == t.key) return app.togglePlay();
       app.playList(ok, start: math.max(0, ok.indexOf(t)), name: s.title);
     }
 
-    Widget pageAt(int i) {
-      final shown = ts.skip(i * per).take(per).toList();
-      final perCol = (shown.length / cols).ceil();
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var c = 0; c < cols; c++) ...[
-            if (c > 0) const SizedBox(width: 32),
-            Expanded(
-              child: Column(
-                children: [
-                  for (final t in shown.skip(c * perCol).take(perCol))
-                    _SongCell(track: t, onPlay: () => play(t)),
-                ],
-              ),
-            ),
-          ],
-        ],
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final portrait = isPortraitViewport(context);
+        final activeCols = box.maxWidth < 640
+            ? 1
+            : (portrait || box.maxWidth < 1040 ? 2 : cols);
+        final activePer = activeCols == cols ? per : activeCols * 5;
+        final pages = math.max(1, (ts.length / activePer).ceil());
+        final page = _page.clamp(0, pages - 1).toInt();
+        final rows = (math.min(ts.length, activePer) / activeCols).ceil();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Head(
-          s.title,
-          sub: s.subtitle,
-          trailing: [
-            Btn(
-              label: context.l10n.actionPlayAll,
-              icon: 'play',
-              size: BtnSize.s,
-              onTap: ok.isEmpty ? null : () => app.playList(ok, name: s.title),
-            ),
-            if (pages > 1) ...[
-              const SizedBox(width: 16),
-              ..._pager(
-                prev: page > 0,
-                next: page < pages - 1,
-                onPrev: () => _go(page - 1),
-                onNext: () => _go(page + 1),
-              ),
+        Widget pageAt(int i) {
+          final shown = ts.skip(i * activePer).take(activePer).toList();
+          final perCol = (shown.length / activeCols).ceil();
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var c = 0; c < activeCols; c++) ...[
+                if (c > 0) SizedBox(width: activeCols == 2 ? 20 : 32),
+                Expanded(
+                  child: Column(
+                    children: [
+                      for (final t in shown.skip(c * perCol).take(perCol))
+                        _SongCell(track: t, onPlay: () => play(t)),
+                    ],
+                  ),
+                ),
+              ],
             ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Head(
+              s.title,
+              sub: s.subtitle,
+              trailing: [
+                Btn(
+                  label: context.l10n.actionPlayAll,
+                  icon: 'play',
+                  size: BtnSize.s,
+                  onTap: ok.isEmpty
+                      ? null
+                      : () => app.playList(ok, name: s.title),
+                ),
+                if (pages > 1) ...[
+                  const SizedBox(width: 16),
+                  ..._pager(
+                    prev: page > 0,
+                    next: page < pages - 1,
+                    onPrev: () => _go(page - 1),
+                    onNext: () => _go(page + 1),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: rows * rowH,
+              child: PageView.builder(
+                controller: _c,
+                itemCount: pages,
+                onPageChanged: (i) => setState(() => _page = i),
+                itemBuilder: (_, i) => pageAt(i),
+              ),
+            ),
           ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: rows * rowH,
-          child: PageView.builder(
-            controller: _c,
-            itemCount: pages,
-            onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (_, i) => pageAt(i),
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -1526,27 +1564,46 @@ class ChartCards extends StatelessWidget {
       children: [
         _Head(section.title, sub: section.subtitle),
         const SizedBox(height: 16),
-        SizedBox(
-          height: 268,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < 4; i++) ...[
-                if (i > 0) const SizedBox(width: 16),
-                Expanded(
-                  child: i < xs.length
-                      ? _ChartCard(
-                          p: xs[i],
-                          src: src,
-                          onTap: () => app.go(
-                            AppState.remoteRoute('playlist', src, xs[i].id),
+        LayoutBuilder(
+          builder: (context, box) {
+            final cols = box.maxWidth < 560
+                ? 1
+                : (isPortraitViewport(context) || box.maxWidth < 1040 ? 2 : 4);
+            final count = cols == 4 ? 4 : xs.length;
+            return Column(
+              children: [
+                for (var r = 0; r < count; r += cols) ...[
+                  if (r > 0) const SizedBox(height: 16),
+                  SizedBox(
+                    height: 268,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = r; i < r + cols; i++) ...[
+                          if (i > r) const SizedBox(width: 16),
+                          Expanded(
+                            child: i < xs.length
+                                ? _ChartCard(
+                                    p: xs[i],
+                                    src: src,
+                                    onTap: () => app.go(
+                                      AppState.remoteRoute(
+                                        'playlist',
+                                        src,
+                                        xs[i].id,
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox(),
                           ),
-                        )
-                      : const SizedBox(),
-                ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ),
+            );
+          },
         ),
       ],
     );
