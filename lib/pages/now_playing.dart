@@ -166,7 +166,7 @@ class NowPlayingPage extends StatelessWidget {
               );
               final stageLeft = (box.maxWidth - stageW) / 2;
               final contentTop = topBarTop + 68.0;
-              final contentBottom = 166.0;
+              final contentBottom = 186.0;
               final contentH = math.max(
                 240.0,
                 box.maxHeight - contentTop - contentBottom,
@@ -1558,13 +1558,14 @@ class _BottomBar extends StatelessWidget {
           );
         }
 
-        // Portrait / narrow 2-row dock: scrubber width locks exactly to the
-        // control row below so left/right edges align as one cohesive block.
+        // Portrait / narrow 2-row dock: use Stack so VolumeSeg's 160px
+        // upward-hover container never pushes _Progress upward into lyrics.
         final w = box.maxWidth;
         final gap = w < 540 ? 6.0 : 10.0;
         final segW = w < 500 ? 40.0 : (w < 640 ? 50.0 : 60.0);
         final ctlW = w < 500 ? 44.0 : (w < 640 ? 52.0 : 62.0);
         final btnH = w < 540 ? 56.0 : 66.0;
+        final progH = w < 540 ? 48.0 : 52.0;
         final radius = w < 540 ? 18.0 : 22.0;
         final icoSize = w < 500 ? 20.0 : 24.0;
         final dockW = math.min(w, segW * 6 + ctlW * 3 + gap * 6);
@@ -1573,112 +1574,120 @@ class _BottomBar extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           child: SizedBox(
             width: dockW,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            height: 240,
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                RepaintBoundary(
-                  child: _Progress(
-                    height: w < 540 ? 48 : 54,
-                    radius: radius,
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: btnH + 14,
+                  child: RepaintBoundary(
+                    child: _Progress(height: progH, radius: radius),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    _CoverSeg(
-                      icon: 'chevron-down',
-                      tip: context.l10n.actionCollapse,
-                      color: white,
-                      width: segW,
-                      height: btnH,
-                      radius: radius,
-                      iconSize: icoSize,
-                      onTap: app.closeNowPlaying,
-                    ),
-                    SizedBox(width: gap),
-                    _CoverSeg(
-                      icon: 'shuffle',
-                      tip: context.l10n.actionShuffle,
-                      color: app.shuffle ? accent : white,
-                      dot: app.shuffle,
-                      width: segW,
-                      height: btnH,
-                      radius: radius,
-                      iconSize: icoSize,
-                      onTap: app.toggleShuffle,
-                    ),
-                    SizedBox(width: gap),
-                    _WhiteControls(
-                      btnWidth: ctlW,
-                      height: btnH,
-                      radius: radius,
-                    ),
-                    SizedBox(width: gap),
-                    _CoverSeg(
-                      icon: app.repeatMode == LoopMode.one
-                          ? 'repeat-one'
-                          : 'repeat',
-                      tip: switch (app.repeatMode) {
-                        LoopMode.all => context.l10n.miniRepeatOn,
-                        LoopMode.one => context.l10n.miniRepeatOne,
-                        LoopMode.off => context.l10n.miniRepeatOff,
-                      },
-                      color: app.repeatMode != LoopMode.off ? white : wa(0.5),
-                      dot: app.repeatMode != LoopMode.off,
-                      width: segW,
-                      height: btnH,
-                      radius: radius,
-                      iconSize: icoSize,
-                      onTap: app.toggleRepeat,
-                    ),
-                    SizedBox(width: gap),
-                    _CoverSeg(
-                      icon: app.isLiked ? 'heart-filled' : 'heart',
-                      tip: app.isLiked
-                          ? context.l10n.actionUnlike
-                          : context.l10n.actionLike,
-                      color: app.isLiked ? heart : white,
-                      width: segW,
-                      height: btnH,
-                      radius: radius,
-                      iconSize: icoSize,
-                      onTap: app.toggleLike,
-                      pop: app.isLiked,
-                    ),
-                    SizedBox(width: gap),
-                    VolumeSeg(
-                      width: segW,
-                      base: btnH,
-                      radius: radius,
-                      bg: ba(0.22),
-                      fill: white,
-                      onCover: true,
-                    ),
-                    SizedBox(width: gap),
-                    Builder(
-                      builder: (ctx) => _CoverSeg(
-                        icon: 'more',
-                        tip: context.l10n.actionMore,
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _CoverSeg(
+                        icon: 'chevron-down',
+                        tip: context.l10n.actionCollapse,
                         color: white,
                         width: segW,
                         height: btnH,
                         radius: radius,
                         iconSize: icoSize,
-                        onTap: () {
-                          final b = ctx.findRenderObject() as RenderBox;
-                          showMenu(
-                            ctx,
-                            b.localToGlobal(Offset(b.size.width + 2, -6)),
-                            npMoreMenu(ctx),
-                            above: true,
-                          );
-                        },
+                        onTap: app.closeNowPlaying,
                       ),
-                    ),
-                  ],
+                      SizedBox(width: gap),
+                      _CoverSeg(
+                        icon: 'shuffle',
+                        tip: context.l10n.actionShuffle,
+                        color: app.shuffle ? accent : white,
+                        dot: app.shuffle,
+                        width: segW,
+                        height: btnH,
+                        radius: radius,
+                        iconSize: icoSize,
+                        onTap: app.toggleShuffle,
+                      ),
+                      SizedBox(width: gap),
+                      _WhiteControls(
+                        btnWidth: ctlW,
+                        height: btnH,
+                        radius: radius,
+                      ),
+                      SizedBox(width: gap),
+                      _CoverSeg(
+                        icon: app.repeatMode == LoopMode.one
+                            ? 'repeat-one'
+                            : 'repeat',
+                        tip: switch (app.repeatMode) {
+                          LoopMode.all => context.l10n.miniRepeatOn,
+                          LoopMode.one => context.l10n.miniRepeatOne,
+                          LoopMode.off => context.l10n.miniRepeatOff,
+                        },
+                        color: app.repeatMode != LoopMode.off
+                            ? white
+                            : wa(0.5),
+                        dot: app.repeatMode != LoopMode.off,
+                        width: segW,
+                        height: btnH,
+                        radius: radius,
+                        iconSize: icoSize,
+                        onTap: app.toggleRepeat,
+                      ),
+                      SizedBox(width: gap),
+                      _CoverSeg(
+                        icon: app.isLiked ? 'heart-filled' : 'heart',
+                        tip: app.isLiked
+                            ? context.l10n.actionUnlike
+                            : context.l10n.actionLike,
+                        color: app.isLiked ? heart : white,
+                        width: segW,
+                        height: btnH,
+                        radius: radius,
+                        iconSize: icoSize,
+                        onTap: app.toggleLike,
+                        pop: app.isLiked,
+                      ),
+                      SizedBox(width: gap),
+                      VolumeSeg(
+                        width: segW,
+                        base: btnH,
+                        radius: radius,
+                        bg: ba(0.22),
+                        fill: white,
+                        onCover: true,
+                      ),
+                      SizedBox(width: gap),
+                      Builder(
+                        builder: (ctx) => _CoverSeg(
+                          icon: 'more',
+                          tip: context.l10n.actionMore,
+                          color: white,
+                          width: segW,
+                          height: btnH,
+                          radius: radius,
+                          iconSize: icoSize,
+                          onTap: () {
+                            final b = ctx.findRenderObject() as RenderBox;
+                            showMenu(
+                              ctx,
+                              b.localToGlobal(Offset(b.size.width + 2, -6)),
+                              npMoreMenu(ctx),
+                              above: true,
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
